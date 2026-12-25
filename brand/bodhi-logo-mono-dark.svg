@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 88" width="360" height="88" role="img" aria-label="Bodhi बोधि (Dark Monochrome)">
+  <g transform="translate(8, 8)">
+    <rect width="72" height="72" rx="18" fill="#111014"/>
+    <path d="M36 14 C34 21, 18 28, 18 42 C18 52, 26.5 58, 36 58 C45.5 58, 54 52, 54 42 C54 28, 38 21, 36 14 Z" fill="#FFFFFF"/>
+    <path d="M36 24 C37 31, 40 34.5, 44 36 C40 37.5, 37 41, 36 50 C35 41, 32 37.5, 28 36 C32 34.5, 35 31, 36 24 Z" fill="#111014"/>
+  </g>
+  <text x="98" y="53" font-family="Poppins, 'Hind', sans-serif" font-size="38" font-weight="600" letter-spacing="-0.03em" fill="#111014">Bodhi</text>
+  <line x1="224" y1="26" x2="224" y2="62" stroke="rgba(17,16,20,0.3)" stroke-width="1.5"/>
+  <text x="242" y="54" font-family="'Tiro Devanagari Hindi', 'Noto Sans Devanagari', sans-serif" font-size="36" fill="#111014">बोधि</text>
+</svg>

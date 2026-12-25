@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 88" width="360" height="88" role="img" aria-label="Bodhi बोधि">
+  <defs>
+    <linearGradient id="bodhiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6B25E"/>
+      <stop offset="55%" stop-color="#E5834B"/>
+      <stop offset="100%" stop-color="#C85D3B"/>
+    </linearGradient>
+    <linearGradient id="sparkGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF7E8"/>
+      <stop offset="100%" stop-color="#F6B25E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Short Icon Mark -->
+  <g transform="translate(8, 8)">
+    <rect width="72" height="72" rx="18" fill="#141317" stroke="rgba(246,178,94,0.38)" stroke-width="1.5"/>
+    <!-- Sacred Bodhi Leaf Silhouette -->
+    <path d="M36 14 C34 21, 18 28, 18 42 C18 52, 26.5 58, 36 58 C45.5 58, 54 52, 54 42 C54 28, 38 21, 36 14 Z"
+          fill="url(#bodhiGrad)"/>
+    <!-- Central stem / awakening spark -->
+    <path d="M36 22 C37.2 31, 41 35, 45 36.5 C41 38, 37.2 42, 36 53 C34.8 42, 31 38, 27 36.5 C31 35, 34.8 31, 36 22 Z"
+          fill="url(#sparkGrad)"/>
+    <!-- Delicate leaf base stem -->
+    <line x1="36" y1="56" x2="36" y2="62" stroke="#F6B25E" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Wordmark: English -->
+  <text x="98" y="53"
+        font-family="Poppins, 'Hind', system-ui, sans-serif"
+        font-size="38"
+        font-weight="600"
+        letter-spacing="-0.03em"
+        fill="#F7F5F0">Bodhi</text>
+
+  <!-- Hairline divider -->
+  <line x1="224" y1="26" x2="224" y2="62" stroke="rgba(247,245,240,0.2)" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Wordmark: Devanagari -->
+  <text x="242" y="54"
+        font-family="'Tiro Devanagari Hindi', 'Noto Sans Devanagari', sans-serif"
+        font-size="36"
+        font-weight="400"
+        fill="#F6B25E">बोधि</text>
+</svg>

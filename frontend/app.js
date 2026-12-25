@@ -1,0 +1,2092 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // Header & Hub
+  const apiStatusPill = $("apiStatusPill");
+  const apiStatusText = $("apiStatusText");
+  const spaceCrumb = $("spaceCrumb");
+  const crumbDot = $("crumbDot");
+  const crumbTitle = $("crumbTitle");
+  const crumbRenameInput = $("crumbRenameInput");
+  const spacesHub = $("spacesHub");
+  const spacesGrid = $("spacesGrid");
+  const hubSpaceCount = $("hubSpaceCount");
+  const spaceStudio = $("spaceStudio");
+  const railToggleBtn = $("railToggleBtn");
+
+  // Studio rail
+  const sourceCount = $("sourceCount");
+  const selectedCountLabel = $("selectedCountLabel");
+  const docLangSelect = $("docLangSelect");
+  const dropzone = $("dropzone");
+  const pdfInput = $("pdfInput");
+  const dzTitle = $("dzTitle");
+  const sourceList = $("sourceList");
+
+  // Studio main
+  const activeSpaceName = $("activeSpaceName");
+  const activeSpaceDesc = $("activeSpaceDesc");
+  const outputLang = $("outputLang");
+  const clearChatBtn = $("clearChatBtn");
+  const chatMessages = $("chatMessages");
+  const chatInput = $("chatInput");
+  const chatSendBtn = $("chatSendBtn");
+  const summaryBody = $("summaryBody");
+  const summaryFocusInput = $("summaryFocusInput");
+  const genSummaryBtn = $("genSummaryBtn");
+  const audioHeroSlot = $("audioHeroSlot");
+  const audioLibrarySlot = $("audioLibrarySlot");
+  const audioFocusInput = $("audioFocusInput");
+  const audioSpeakerSelect = $("audioSpeakerSelect");
+  const genAudioBtn = $("genAudioBtn");
+  const flashBody = $("flashBody");
+  const flashFocusInput = $("flashFocusInput");
+  const genFlashBtn = $("genFlashBtn");
+  const infoBody = $("infoBody");
+  const genInfoBtn = $("genInfoBtn");
+  const quizBody = $("quizBody");
+  const genQuizBtn = $("genQuizBtn");
+  const exportBody = $("exportBody");
+  const exportFromSelect = $("exportFromSelect");
+  const exportFocusInput = $("exportFocusInput");
+  const genExportBtn = $("genExportBtn");
+
+  // Modals
+  const createSpaceModal = $("createSpaceModal");
+  const newSpaceName = $("newSpaceName");
+  const newSpaceDesc = $("newSpaceDesc");
+  const textModal = $("textModal");
+  const textModalTitle = $("textModalTitle");
+  const textModalBody = $("textModalBody");
+  const viewerPdfFrame = $("viewerPdfFrame");
+  const viewerPdfTab = $("viewerPdfTab");
+  const viewerTextTab = $("viewerTextTab");
+  const viewerOpenNewTab = $("viewerOpenNewTab");
+  const confirmModal = $("confirmModal");
+  const confirmTitle = $("confirmTitle");
+  const confirmDesc = $("confirmDesc");
+  const confirmOkBtn = $("confirmOkBtn");
+  const authModal = $("authModal");
+  const toastEl = $("toast");
+
+  // State
+  let activeSpace = null;
+  let activeTab = "chat";
+  let summaryLength = "medium";
+  let audioFormat = "brief";
+  let audioLength = "short";
+  let flashCount = 10;
+  let quizCount = 5;
+  let exportFormat = "html";
+  let chosenAccent = "#f6b25e";
+  let toastTimer = null;
+  let pendingConfirmAction = null;
+  let flashState = { cards: [], idx: 0, flipped: false, grid: false };
+
+  // Audio Studio player + live Web Audio visualizer state
+  let currentEpisodeId = null;
+  let audioEl = null;
+  let audioCtx = null;
+  let audioAnalyser = null;
+  let audioSourceNode = null;
+  let vizRaf = null;
+  let playbackSpeed = 1.0;
+  let showTranscript = false;
+
+  const LANG_LABELS = {
+    "en-IN": "English",
+    "hi-IN": "हिन्दी",
+    "bn-IN": "বাংলা",
+    "ta-IN": "தமிழ்",
+    "te-IN": "తెలుగు",
+    "mr-IN": "मराठी",
+    "gu-IN": "ગુજરાતી",
+    "kn-IN": "ಕನ್ನಡ",
+    "ml-IN": "മലയാളം",
+    "pa-IN": "ਪੰਜਾਬੀ",
+    "od-IN": "ଓଡ଼ିଆ",
+  };
+  const FORMAT_LABELS = { brief: "Brief", extensive: "Deep Dive", conversation: "Conversation" };
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    return `${m}:${String(s % 60).padStart(2, "0")}`;
+  }
+
+  function toast(msg, ms = 2600) {
+    toastEl.textContent = msg;
+    toastEl.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.add("hidden"), ms);
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function formatRelative(ts) {
+    if (!ts) return "just now";
+    const diff = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+    if (diff < 60) return "just now";
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    return `${Math.floor(diff / 86400)}d ago`;
+  }
+
+  function bindSegGroup(groupId, onChange) {
+    const group = $(groupId);
+    if (!group) return;
+    group.querySelectorAll(".seg").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        group.querySelectorAll(".seg").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        onChange(btn.dataset.val);
+      });
+    });
+  }
+
+  // ---- Zero-Lag Markdown + MathJax 3 Pipeline ----
+  function normalizeLegacyMath(text) {
+    // Gently tidy common non-LaTeX caret hats from older cached replies (only outside $...$)
+    return String(text || "")
+      .replace(/ˆ\s*r|\^\s*r(?![a-zA-Z0-9{])/g, "r̂")
+      .replace(/ˆ\s*θ|\^\s*θ/g, "θ̂");
+  }
+
+  function renderRichMarkdown(rawText) {
+    const text = normalizeLegacyMath(rawText);
+    const mathTokens = [];
+    const stash = (m) => {
+      const idx = mathTokens.length;
+      mathTokens.push(m);
+      return `@@MATH_${idx}@@`;
+    };
+
+    // Protect display math first, then inline math so Marked never touches underscores/braces
+    const safe = text
+      .replace(/\$\$[\s\S]*?\$\$/g, stash)
+      .replace(/\\\[[\s\S]*?\\\]/g, stash)
+      .replace(/\\\([\s\S]*?\\\)/g, stash)
+      .replace(/(^|[^\\$])\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (all, pre) => pre + stash(all.slice(pre.length)));
+
+    let html = window.marked && typeof window.marked.parse === "function"
+      ? window.marked.parse(safe, { gfm: true, breaks: true })
+      : escapeHtml(safe).replace(/\n/g, "<br>");
+
+    return html.replace(/@@MATH_(\d+)@@/g, (_, idx) => {
+      const raw = mathTokens[Number(idx)] || "";
+      return raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    });
+  }
+
+  async function typesetMath(el) {
+    if (!el || !window.MathJax) return;
+    try {
+      if (window.MathJax.startup?.promise) await window.MathJax.startup.promise;
+      if (typeof window.MathJax.typesetPromise === "function") {
+        await window.MathJax.typesetPromise([el]);
+      }
+    } catch (_) {}
+  }
+
+  // GPU-composited staggered block reveal (0 innerHTML loops, silky 60fps!)
+  function applyBlockReveal(container) {
+    const blocks = container.querySelectorAll(":scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > ul > li, :scope > ol > li, :scope > blockquote, :scope > pre, :scope > table, :scope > mjx-container");
+    const stepMs = Math.min(45, Math.max(18, Math.floor(420 / Math.max(1, blocks.length))));
+    blocks.forEach((b, idx) => {
+      b.classList.add("block-reveal");
+      b.style.animationDelay = `${idx * stepMs}ms`;
+    });
+  }
+
+  // ---- Init ----
+  async function init() {
+    bindSegGroup("summaryLengthGroup", (v) => (summaryLength = v));
+    bindSegGroup("audioFormatGroup", (v) => (audioFormat = v));
+    bindSegGroup("audioLengthGroup", (v) => (audioLength = v));
+    bindSegGroup("flashCountGroup", (v) => (flashCount = parseInt(v, 10) || 10));
+    bindSegGroup("quizCountGroup", (v) => (quizCount = parseInt(v, 10) || 5));
+    bindSegGroup("exportFormatGroup", (v) => (exportFormat = v));
+
+    // Toggle sources rail for full-width reading
+    railToggleBtn.addEventListener("click", () => {
+      spaceStudio.classList.toggle("rail-collapsed");
+    });
+
+    // Mode nav (Landing Home, Spaces, Tutor)
+    const switchMode = (mode) => {
+      document.querySelectorAll(".mode-tab").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+      document.querySelectorAll(".mode-view").forEach((v) => v.classList.remove("active"));
+      $(`view-${mode}`)?.classList.add("active");
+      if (mode === "spaces" && !activeSpace) showHub();
+      if (mode === "home" || mode === "tutor") spaceCrumb.classList.add("hidden");
+    };
+
+    document.querySelectorAll(".mode-tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchMode(btn.dataset.mode));
+    });
+    $("enterSpacesBtn")?.addEventListener("click", () => switchMode("spaces"));
+    $("enterTutorBtn")?.addEventListener("click", () => switchMode("tutor"));
+    $("tutorBackBtn")?.addEventListener("click", () => switchMode("home"));
+
+    // Studio tabs
+    document.querySelectorAll(".tool-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll(".tool-tab").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        $(`panel-${activeTab}`).classList.add("active");
+        clearChatBtn.classList.toggle("hidden", activeTab !== "chat");
+      });
+    });
+
+    // Hub navigation (logo goes back to Landing Home; ← Spaces goes to Spaces Hub)
+    $("homeLogoBtn").addEventListener("click", () => {
+      stopAudioPlayer();
+      closeVoiceMode();
+      activeSpace = null;
+      spaceCrumb.classList.add("hidden");
+      document.querySelectorAll(".mode-tab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".mode-view").forEach((v) => v.classList.remove("active"));
+      $("view-home").classList.add("active");
+    });
+    $("backToSpacesBtn").addEventListener("click", showHub);
+    $("hubNewSpaceBtn").addEventListener("click", openCreateSpaceModal);
+    $("closeCreateSpaceModal").addEventListener("click", () => createSpaceModal.classList.add("hidden"));
+    $("confirmCreateSpaceBtn").addEventListener("click", createSpaceSubmit);
+    newSpaceName.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") createSpaceSubmit();
+    });
+
+    document.querySelectorAll(".swatch").forEach((sw) => {
+      sw.addEventListener("click", () => {
+        document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+        sw.classList.add("active");
+        chosenAccent = sw.dataset.color;
+      });
+    });
+
+    crumbTitle.addEventListener("click", startInlineRename);
+    crumbRenameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); commitInlineRename(); }
+      else if (e.key === "Escape") cancelInlineRename();
+    });
+    crumbRenameInput.addEventListener("blur", commitInlineRename);
+
+    // Uploads (multi-PDF supported!)
+    pdfInput.addEventListener("change", async () => {
+      if (pdfInput.files?.length) {
+        for (const f of Array.from(pdfInput.files)) await uploadPdf(f);
+      }
+      pdfInput.value = "";
+    });
+    ["dragenter", "dragover"].forEach((ev) => dropzone.addEventListener(ev, (e) => {
+      e.preventDefault(); dropzone.classList.add("dragover");
+    }));
+    ["dragleave", "drop"].forEach((ev) => dropzone.addEventListener(ev, (e) => {
+      e.preventDefault(); dropzone.classList.remove("dragover");
+    }));
+    dropzone.addEventListener("drop", async (e) => {
+      const files = Array.from(e.dataTransfer?.files || []);
+      for (const f of files) await uploadPdf(f);
+    });
+
+    // Output language persists per Space
+    outputLang.addEventListener("change", () => {
+      if (!activeSpace) return;
+      fetch(`/api/spaces/${activeSpace.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ default_language: outputLang.value }),
+      });
+    });
+
+    // Chat
+    chatSendBtn.addEventListener("click", sendChat);
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); }
+    });
+    clearChatBtn.addEventListener("click", clearSpaceChat);
+
+    // Generators
+    genSummaryBtn.addEventListener("click", generateSummary);
+    genAudioBtn.addEventListener("click", generateAudio);
+    genFlashBtn.addEventListener("click", generateFlashcards);
+    genInfoBtn.addEventListener("click", generateInfographic);
+    genQuizBtn.addEventListener("click", generateQuiz);
+    genExportBtn.addEventListener("click", generateExport);
+
+    // Live Voice Mode bindings
+    $("openVoiceBtn").addEventListener("click", openVoiceMode);
+    $("closeVoiceBtn").addEventListener("click", closeVoiceMode);
+    $("voiceEndFab").addEventListener("click", closeVoiceMode);
+    $("voiceOrbBtn").addEventListener("click", handleVoicePrimaryTap);
+    $("voiceActionBtn").addEventListener("click", handleVoicePrimaryTap);
+    $("voiceMuteBtn").addEventListener("click", toggleVoiceMute);
+    $("voiceCcBtn").addEventListener("click", () => {
+      voiceShowCC = !voiceShowCC;
+      $("voiceCcBtn").classList.toggle("active", voiceShowCC);
+      $("voiceSubtitles").classList.toggle("hidden", !voiceShowCC);
+    });
+    $("voiceLangSelect").addEventListener("change", () => {
+      const val = $("voiceLangSelect").value;
+      if (val !== "auto") outputLang.value = val;
+    });
+    $("voiceSpeakerSelect").addEventListener("change", () => {
+      if (audioSpeakerSelect) audioSpeakerSelect.value = $("voiceSpeakerSelect").value;
+    });
+    window.addEventListener("keydown", (e) => {
+      if ($("voiceOverlay").classList.contains("hidden")) return;
+      if (e.code === "Escape") closeVoiceMode();
+      else if (e.code === "Space" && document.activeElement?.tagName !== "SELECT") {
+        e.preventDefault();
+        handleVoicePrimaryTap();
+      }
+    });
+
+    // Viewer mode toggle
+    viewerPdfTab.addEventListener("click", () => setViewerMode("pdf"));
+    viewerTextTab.addEventListener("click", () => setViewerMode("text"));
+
+    // Keyboard navigation for Flashcards deck
+    window.addEventListener("keydown", (e) => {
+      if (activeTab !== "flashcards" || !flashState.cards.length || flashState.grid) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+      if (e.code === "Space") { e.preventDefault(); flashState.flipped = !flashState.flipped; renderFlashcards(); }
+      else if (e.code === "ArrowRight") { flashState.idx = (flashState.idx + 1) % flashState.cards.length; flashState.flipped = false; renderFlashcards(); }
+      else if (e.code === "ArrowLeft") { flashState.idx = (flashState.idx - 1 + flashState.cards.length) % flashState.cards.length; flashState.flipped = false; renderFlashcards(); }
+    });
+
+    // Modals
+    $("closeTextModal").addEventListener("click", () => {
+      viewerPdfFrame.src = "about:blank";
+      textModal.classList.add("hidden");
+    });
+    $("confirmCancelBtn").addEventListener("click", () => {
+      pendingConfirmAction = null;
+      confirmModal.classList.add("hidden");
+    });
+    confirmOkBtn.addEventListener("click", async () => {
+      const fn = pendingConfirmAction;
+      pendingConfirmAction = null;
+      confirmModal.classList.add("hidden");
+      if (fn) await fn();
+    });
+    $("authBtn").addEventListener("click", () => authModal.classList.remove("hidden"));
+    $("closeAuthModal").addEventListener("click", () => authModal.classList.add("hidden"));
+
+    await checkStatus();
+    // Pre-fetch Spaces list quietly in background while showing the Landing Page
+    fetch("/api/spaces").catch(() => {});
+  }
+
+  async function checkStatus() {
+    try {
+      const s = await (await fetch("/api/status")).json();
+      if (s.sarvam_configured) {
+        apiStatusPill.classList.add("ok");
+        apiStatusText.textContent = "Ready";
+      } else {
+        apiStatusText.textContent = "Key missing";
+      }
+      // Populate voice persona dropdowns dynamically from backend config
+      if (Array.isArray(s.voices) && s.voices.length) {
+        const opts = s.voices
+          .map((v) => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.label)}${v.style && v.id !== "auto" ? ` · ${escapeHtml(v.style)}` : ""}</option>`)
+          .join("");
+        if (audioSpeakerSelect) audioSpeakerSelect.innerHTML = opts;
+        const vs = $("voiceSpeakerSelect");
+        if (vs) vs.innerHTML = opts.replace("Auto (Match language)", "Voice: Auto");
+      }
+    } catch (_) {}
+  }
+
+  // ---- Spaces Hub ----
+  async function showHub() {
+    stopAudioPlayer();
+    activeSpace = null;
+    spaceCrumb.classList.add("hidden");
+    spaceStudio.classList.add("hidden");
+    spacesHub.classList.remove("hidden");
+    document.documentElement.style.setProperty("--space-accent", "#f6b25e");
+
+    const resp = await fetch("/api/spaces");
+    const list = (await resp.json()).spaces || [];
+    hubSpaceCount.textContent = String(list.length);
+
+    spacesGrid.innerHTML = "";
+
+    // Always lead with "+ Create new Space"
+    const newCard = document.createElement("div");
+    newCard.className = "space-card space-card-new";
+    newCard.innerHTML = `
+      <div class="new-plus">+</div>
+      <div style="font-family:var(--font-display);font-weight:600;">Create new Space</div>
+      <div class="muted-xs">Add PDFs, chat, audio & quizzes</div>
+    `;
+    newCard.addEventListener("click", openCreateSpaceModal);
+    spacesGrid.appendChild(newCard);
+
+    for (const sp of list) {
+      const card = document.createElement("div");
+      card.className = "space-card";
+      card.style.setProperty("--card-accent", sp.accent || "#f6b25e");
+      const initial = (sp.name || "B").charAt(0).toUpperCase();
+      card.innerHTML = `
+        <div>
+          <div class="space-card-top">
+            <div class="space-icon-dot" style="background:${escapeHtml(sp.accent || "#f6b25e")}">${escapeHtml(initial)}</div>
+            <button class="space-del-btn" title="Delete Space" data-del="${sp.id}">×</button>
+          </div>
+          <h3>${escapeHtml(sp.name)}</h3>
+          <p>${escapeHtml(sp.description || "PDF study workspace")}</p>
+        </div>
+        <div class="space-card-meta">
+          <span>${sp.source_count} source${sp.source_count === 1 ? "" : "s"}</span>
+          <span>·</span>
+          <span>${sp.message_count} msg</span>
+          <span style="margin-left:auto;">${formatRelative(sp.updated_at)}</span>
+        </div>
+      `;
+      card.addEventListener("click", (e) => {
+        if (e.target.dataset.del) {
+          e.stopPropagation();
+          deleteSpace(e.target.dataset.del, sp.name);
+          return;
+        }
+        openSpace(sp.id);
+      });
+      spacesGrid.appendChild(card);
+    }
+  }
+
+  function openCreateSpaceModal() {
+    newSpaceName.value = "";
+    newSpaceDesc.value = "";
+    createSpaceModal.classList.remove("hidden");
+    newSpaceName.focus();
+  }
+
+  async function createSpaceSubmit() {
+    const name = newSpaceName.value.trim();
+    if (!name) { newSpaceName.focus(); return; }
+    const resp = await fetch("/api/spaces", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, description: newSpaceDesc.value.trim(), accent: chosenAccent }),
+    });
+    if (!resp.ok) { toast("Could not create Space"); return; }
+    const sp = await resp.json();
+    createSpaceModal.classList.add("hidden");
+    await openSpace(sp.id);
+    toast(`Created "${sp.name}"`);
+  }
+
+  function deleteSpace(id, name) {
+    confirmTitle.textContent = `Delete "${name}"?`;
+    confirmDesc.textContent = "This permanently removes the Space, its uploaded PDFs, chats, and saved audio episodes.";
+    pendingConfirmAction = async () => {
+      await fetch(`/api/spaces/${id}`, { method: "DELETE" });
+      toast(`Deleted "${name}"`);
+      await showHub();
+    };
+    confirmModal.classList.remove("hidden");
+  }
+
+  function startInlineRename() {
+    if (!activeSpace) return;
+    crumbRenameInput.value = activeSpace.name;
+    crumbTitle.classList.add("hidden");
+    crumbRenameInput.classList.remove("hidden");
+    crumbRenameInput.focus();
+    crumbRenameInput.select();
+  }
+
+  function cancelInlineRename() {
+    crumbRenameInput.classList.add("hidden");
+    crumbTitle.classList.remove("hidden");
+  }
+
+  async function commitInlineRename() {
+    if (crumbRenameInput.classList.contains("hidden") || !activeSpace) return;
+    const next = crumbRenameInput.value.trim();
+    cancelInlineRename();
+    if (!next || next === activeSpace.name) return;
+    const resp = await fetch(`/api/spaces/${activeSpace.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: next }),
+    });
+    if (resp.ok) {
+      activeSpace = await resp.json();
+      crumbTitle.textContent = activeSpace.name;
+      activeSpaceName.textContent = activeSpace.name;
+      toast("Space renamed");
+    }
+  }
+
+  // ---- Inside a Space ----
+  async function openSpace(spaceId) {
+    const resp = await fetch(`/api/spaces/${spaceId}`);
+    if (!resp.ok) { toast("Space not found"); return; }
+    activeSpace = await resp.json();
+
+    const accent = activeSpace.accent || "#f6b25e";
+    document.documentElement.style.setProperty("--space-accent", accent);
+    crumbDot.style.background = accent;
+    crumbTitle.textContent = activeSpace.name;
+    activeSpaceName.textContent = activeSpace.name;
+    activeSpaceDesc.textContent = activeSpace.description || "Multi-source learning studio";
+    outputLang.value = activeSpace.default_language || "en-IN";
+
+    spaceCrumb.classList.remove("hidden");
+    spacesHub.classList.add("hidden");
+    spaceStudio.classList.remove("hidden");
+    clearChatBtn.classList.toggle("hidden", activeTab !== "chat");
+
+    renderSourcesList();
+    renderChatHistory(activeSpace.chat_history || []);
+    renderCachedArtifacts(activeSpace.artifacts || {});
+  }
+
+  function renderSourcesList() {
+    const sources = activeSpace?.sources || [];
+    const enabledCount = sources.filter((s) => s.enabled !== false).length;
+    sourceCount.textContent = String(sources.length);
+    selectedCountLabel.textContent = `${enabledCount} of ${sources.length} selected`;
+
+    if (!sources.length) {
+      sourceList.innerHTML = `<div class="empty-rail">Add one or more PDFs to this Space to start learning.</div>`;
+      return;
+    }
+
+    sourceList.innerHTML = "";
+    for (const s of sources) {
+      const checked = s.enabled !== false;
+      const isDocAi = s.extraction_engine === "sarvam-doc-ai";
+      const card = document.createElement("div");
+      card.className = `source-card ${checked ? "" : "unchecked"}`;
+      card.innerHTML = `
+        <div class="sc-top">
+          <input type="checkbox" class="sc-check" ${checked ? "checked" : ""} title="Include in context" />
+          <span class="sc-name" title="Click to preview extracted text">${escapeHtml(s.filename)}</span>
+          <button class="sc-del" title="Remove source">×</button>
+        </div>
+        <div class="sc-meta">
+          <span>${s.page_count} pg</span>
+          <span>·</span>
+          <span>${Number(s.word_count || 0).toLocaleString()} w</span>
+          <span class="eng-badge ${isDocAi ? "docai" : ""}">${isDocAi ? "HD" : "Parsed"}</span>
+        </div>
+      `;
+      card.querySelector(".sc-check").addEventListener("change", async (e) => {
+        s.enabled = e.target.checked;
+        await fetch(`/api/spaces/${activeSpace.id}/sources/${s.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: s.enabled }),
+        });
+        renderSourcesList();
+      });
+      card.querySelector(".sc-name").addEventListener("click", () => openSourceText(s.id));
+      card.querySelector(".sc-del").addEventListener("click", async () => {
+        await fetch(`/api/spaces/${activeSpace.id}/sources/${s.id}`, { method: "DELETE" });
+        activeSpace.sources = activeSpace.sources.filter((x) => x.id !== s.id);
+        renderSourcesList();
+        toast("Removed source");
+      });
+      sourceList.appendChild(card);
+    }
+  }
+
+  function selectedSourceIds() {
+    return (activeSpace?.sources || []).filter((s) => s.enabled !== false).map((s) => s.id);
+  }
+
+  async function uploadPdf(file) {
+    if (!activeSpace) return;
+    if (!file.name.toLowerCase().endsWith(".pdf")) { toast("Please select a PDF file."); return; }
+    dzTitle.textContent = "Reading PDF…";
+    toast(`Processing ${file.name}…`, 3800);
+
+    const form = new FormData();
+    form.append("file", file);
+    form.append("language", docLangSelect.value);
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/sources/upload`, { method: "POST", body: form });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Upload failed");
+      const entry = await resp.json();
+      activeSpace.sources.unshift(entry);
+      renderSourcesList();
+      toast(`Added ${entry.filename}`);
+    } catch (err) {
+      toast(err.message, 4000);
+    } finally {
+      dzTitle.textContent = "Add PDF sources";
+    }
+  }
+
+  function setViewerMode(mode) {
+    const isPdf = mode === "pdf";
+    viewerPdfTab.classList.toggle("active", isPdf);
+    viewerTextTab.classList.toggle("active", !isPdf);
+    viewerPdfFrame.classList.toggle("hidden", !isPdf);
+    textModalBody.classList.toggle("hidden", isPdf);
+  }
+
+  async function openSourceText(sourceId) {
+    const resp = await fetch(`/api/spaces/${activeSpace.id}/sources/${sourceId}/text`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    textModalTitle.textContent = data.filename;
+    textModalBody.textContent = data.text;
+    if (data.has_pdf && data.pdf_url) {
+      viewerPdfFrame.src = data.pdf_url;
+      viewerOpenNewTab.href = data.pdf_url;
+      viewerOpenNewTab.classList.remove("hidden");
+      viewerPdfTab.classList.remove("hidden");
+      setViewerMode("pdf");
+    } else {
+      viewerPdfFrame.src = "about:blank";
+      viewerOpenNewTab.classList.add("hidden");
+      viewerPdfTab.classList.add("hidden");
+      setViewerMode("text");
+    }
+    textModal.classList.remove("hidden");
+  }
+
+  // ---- Artifacts Cache ----
+  function renderCachedArtifacts(artifacts) {
+    const sums = Object.values(artifacts.summaries || {});
+    if (sums.length) renderSummaryCard(sums[sums.length - 1]);
+    else summaryBody.innerHTML = `<div class="panel-placeholder">Select length & language, then click <strong>Generate Summary</strong>.</div>`;
+
+    const audios = artifacts.audios || [];
+    if (audios.length) {
+      if (!currentEpisodeId || !audios.some((a) => a.id === currentEpisodeId)) {
+        currentEpisodeId = audios[0].id;
+      }
+      renderAudioStudio();
+    } else {
+      currentEpisodeId = null;
+      audioHeroSlot.innerHTML = `<div class="panel-placeholder">Create a <strong>Brief</strong>, <strong>Deep Dive</strong>, or two-host <strong>Conversation</strong> episode from this Space’s sources.<br/><span class="muted-xs">All generated episodes stay saved in this Space.</span></div>`;
+      audioLibrarySlot.innerHTML = "";
+    }
+
+    const infos = Object.values(artifacts.infographics || {});
+    if (infos.length) renderInfographic(infos[infos.length - 1].data);
+    else infoBody.innerHTML = `<div class="panel-placeholder">Click <strong>Generate Infographic</strong> to visualize insights across your selected sources.</div>`;
+
+    const fcSets = Object.values(artifacts.flashcards || {});
+    if (fcSets.length) {
+      flashState = { cards: fcSets[fcSets.length - 1].cards || [], idx: 0, flipped: false, grid: false };
+      renderFlashcards();
+    } else {
+      flashState = { cards: [], idx: 0, flipped: false, grid: false };
+      flashBody.innerHTML = `<div class="panel-placeholder">Generate interactive flip flashcards to master key concepts & formulas.</div>`;
+    }
+
+    const quizzes = Object.values(artifacts.quizzes || {});
+    if (quizzes.length) renderQuiz(quizzes[quizzes.length - 1].questions);
+    else quizBody.innerHTML = `<div class="panel-placeholder">Test your understanding across all selected sources in this Space.</div>`;
+
+    renderExports();
+  }
+
+  // ---- Chat (Zero-Lag GPU Stagger + MathJax 3) ----
+  function renderChatHistory(history) {
+    if (!history.length) {
+      chatMessages.innerHTML = `
+        <div class="chat-empty">
+          <p>Ask Bodhi anything across the checked PDFs in this Space.</p>
+          <div class="prompt-chips">
+            <button class="p-chip" data-q="What are the 3 most important ideas across these sources?">Key ideas</button>
+            <button class="p-chip" data-q="Explain this simply as if I am a beginner, with clear formulas if relevant.">Explain simply</button>
+            <button class="p-chip" data-q="Create a concise cheat sheet of key definitions, equations, and facts.">Cheat sheet</button>
+          </div>
+        </div>`;
+      chatMessages.querySelectorAll(".p-chip").forEach((c) => {
+        c.addEventListener("click", () => { chatInput.value = c.dataset.q; sendChat(); });
+      });
+      return;
+    }
+
+    chatMessages.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    history.forEach((m) => frag.appendChild(createMessageNode(m.role, m.content, m.sources || [], false, m.attachment || null)));
+    chatMessages.appendChild(frag);
+    typesetMath(chatMessages).then(() => {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    });
+  }
+
+  function openExportPreview(item) {
+    textModalTitle.textContent = item.title || "Preview";
+    viewerPdfFrame.src = item.preview_url;
+    viewerOpenNewTab.href = item.preview_url;
+    viewerOpenNewTab.classList.remove("hidden");
+    viewerPdfTab.classList.add("hidden");
+    viewerTextTab.classList.add("hidden");
+    viewerPdfFrame.classList.remove("hidden");
+    textModalBody.classList.add("hidden");
+    textModal.classList.remove("hidden");
+  }
+
+  function createMessageNode(role, text, sources = [], animate = false, attachment = null) {
+    const row = document.createElement("div");
+    row.className = `msg-row ${role}`;
+
+    if (role === "user") {
+      const b = document.createElement("div");
+      b.className = "bubble user";
+      b.textContent = text;
+      row.appendChild(b);
+      return row;
+    }
+
+    const avatar = document.createElement("img");
+    avatar.src = "/brand/bodhi-logo-short.svg";
+    avatar.alt = "Bodhi";
+    avatar.className = "msg-avatar";
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble assistant";
+
+    const body = document.createElement("div");
+    body.className = "md-content";
+    body.innerHTML = renderRichMarkdown(text);
+    bubble.appendChild(body);
+
+    if (attachment && attachment.stored_name) {
+      const card = document.createElement("div");
+      card.className = "chat-file-card";
+      const canPrev = attachment.format === "html" || attachment.format === "pdf";
+      card.innerHTML = `
+        <span class="exp-badge ${escapeHtml(attachment.format)}">${escapeHtml(attachment.format)}</span>
+        <div class="exp-info">
+          <div class="exp-title">${escapeHtml(attachment.title)}</div>
+          <div class="exp-meta">${fmtBytes(attachment.size_bytes)} · Saved in Files</div>
+        </div>
+        <div class="exp-actions">
+          ${canPrev ? `<button class="btn-amber" style="padding:6px 12px;font-size:12px;" data-prev="1">Preview</button>` : ""}
+          <a class="ghost-btn" href="${escapeHtml(attachment.download_url)}" download="${escapeHtml(attachment.stored_name)}">Download</a>
+        </div>`;
+      card.querySelector("[data-prev]")?.addEventListener("click", () => openExportPreview(attachment));
+      bubble.appendChild(card);
+    }
+
+    const footer = document.createElement("div");
+    footer.className = "msg-footer";
+    const cites = document.createElement("div");
+    cites.className = "cite-row";
+    (sources || []).slice(0, 3).forEach((name) => {
+      const pill = document.createElement("span");
+      pill.className = "cite-pill";
+      pill.textContent = name;
+      cites.appendChild(pill);
+    });
+    const copyBtn = document.createElement("button");
+    copyBtn.className = "msg-action-btn";
+    copyBtn.textContent = "Copy";
+    copyBtn.onclick = () => { navigator.clipboard.writeText(text); toast("Answer copied"); };
+    footer.appendChild(cites);
+    footer.appendChild(copyBtn);
+    bubble.appendChild(footer);
+
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+
+    if (animate) applyBlockReveal(body);
+    return row;
+  }
+
+  async function sendChat() {
+    if (!activeSpace) return;
+    const ids = selectedSourceIds();
+    if (!ids.length) { toast("Upload & select at least one PDF source first."); return; }
+    const q = chatInput.value.trim();
+    if (!q) return;
+    chatInput.value = "";
+
+    const empty = chatMessages.querySelector(".chat-empty");
+    if (empty) empty.remove();
+
+    chatMessages.appendChild(createMessageNode("user", q));
+
+    // Lightweight animated thinking row
+    const thinkRow = document.createElement("div");
+    thinkRow.className = "msg-row assistant";
+    thinkRow.innerHTML = `
+      <img src="/brand/bodhi-logo-short.svg" class="msg-avatar thinking" alt="Bodhi" />
+      <div class="bubble assistant">
+        <div class="thinking-row">
+          <div class="thinking-dots"><span></span><span></span><span></span></div>
+          <span>Thinking across ${ids.length} source${ids.length === 1 ? "" : "s"}…</span>
+        </div>
+      </div>`;
+    chatMessages.appendChild(thinkRow);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    chatSendBtn.disabled = true;
+
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q, language: outputLang.value, source_ids: ids }),
+      });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Chat error");
+      const data = await resp.json();
+
+      // If a real file was generated inside Chat, sync it into the Space's Files tab too!
+      if (data.attachment) {
+        activeSpace.artifacts = activeSpace.artifacts || {};
+        activeSpace.artifacts.exports = activeSpace.artifacts.exports || [];
+        activeSpace.artifacts.exports.unshift(data.attachment);
+        renderExports();
+        toast(`Created ${data.attachment.format.toUpperCase()} file`);
+      }
+
+      const msgNode = createMessageNode("assistant", data.answer, data.sources || [], true, data.attachment || null);
+      thinkRow.replaceWith(msgNode);
+      await typesetMath(msgNode);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    } catch (err) {
+      thinkRow.querySelector(".bubble").innerHTML = `<span style="color:#fb7185;">Error: ${escapeHtml(err.message)}</span>`;
+    } finally {
+      chatSendBtn.disabled = false;
+    }
+  }
+
+  async function clearSpaceChat() {
+    if (!activeSpace) return;
+    await fetch(`/api/spaces/${activeSpace.id}/chat`, { method: "DELETE" });
+    activeSpace.chat_history = [];
+    renderChatHistory([]);
+    toast("Chat cleared");
+  }
+
+  // ---- Summary ----
+  function renderSummaryCard(rec) {
+    summaryBody.innerHTML = `
+      <div class="summary-card">
+        <div class="summary-meta">
+          <span class="tag-pill amber">${escapeHtml(rec.length)}</span>
+          <span class="tag-pill">${escapeHtml(LANG_LABELS[rec.language] || rec.language)}</span>
+          ${rec.translated ? `<span class="tag-pill teal">Translated</span>` : ""}
+          <button class="ghost-btn" id="copySumBtn" style="margin-left:auto;">Copy</button>
+        </div>
+        <div class="md-content" id="summaryRich"></div>
+      </div>`;
+    const rich = $("summaryRich");
+    rich.innerHTML = renderRichMarkdown(rec.summary);
+    applyBlockReveal(rich);
+    typesetMath(rich);
+    $("copySumBtn")?.addEventListener("click", () => {
+      navigator.clipboard.writeText(rec.summary);
+      toast("Summary copied");
+    });
+  }
+
+  async function generateSummary() {
+    if (!activeSpace) return;
+    const ids = selectedSourceIds();
+    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    genSummaryBtn.disabled = true;
+    summaryBody.innerHTML = `<div class="panel-placeholder">Writing your summary…</div>`;
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/summary`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          length: summaryLength,
+          language: outputLang.value,
+          focus_prompt: summaryFocusInput.value.trim(),
+          source_ids: ids,
+        }),
+      });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Summary failed");
+      renderSummaryCard(await resp.json());
+    } catch (err) {
+      summaryBody.innerHTML = `<div class="panel-placeholder">Error: ${escapeHtml(err.message)}</div>`;
+    } finally {
+      genSummaryBtn.disabled = false;
+    }
+  }
+
+  // ---- NotebookLM-Style Audio Studio + Live Visualizer ----
+  function stopAudioPlayer() {
+    if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = null; }
+    if (audioEl) {
+      audioEl.pause();
+      audioEl.src = "";
+      audioEl = null;
+    }
+    audioSourceNode = null;
+  }
+
+  function connectAudioVisualizer(el, canvas) {
+    if (!canvas) return;
+    const ctx2d = canvas.getContext("2d");
+
+    // Ensure canvas crisp DPR sizing
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (rect.width > 0 && rect.height > 0) {
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+    }
+
+    const setupAnalyser = () => {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        if (!audioSourceNode) {
+          audioSourceNode = audioCtx.createMediaElementSource(el);
+          audioAnalyser = audioCtx.createAnalyser();
+          audioAnalyser.fftSize = 128;
+          audioAnalyser.smoothingTimeConstant = 0.82;
+          audioSourceNode.connect(audioAnalyser);
+          audioAnalyser.connect(audioCtx.destination);
+        }
+      } catch (_) {}
+    };
+
+    el.addEventListener("play", setupAnalyser, { once: false });
+
+    const bars = 52;
+    const freqData = new Uint8Array(64);
+    if (vizRaf) cancelAnimationFrame(vizRaf);
+
+    function draw(now) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx2d.clearRect(0, 0, w, h);
+
+      const playing = el && !el.paused && !el.ended;
+      if (playing && audioAnalyser) {
+        audioAnalyser.getByteFrequencyData(freqData);
+      }
+
+      const gap = w / bars;
+      const barW = Math.max(3, gap * 0.56);
+      const midY = h / 2;
+
+      for (let i = 0; i < bars; i++) {
+        let amp;
+        if (playing && audioAnalyser) {
+          // Mirror center-weighted spectrum for gorgeous podcast look
+          const idx = Math.floor(Math.abs(i - bars / 2) / (bars / 2) * 32);
+          amp = 0.14 + (freqData[idx] / 255) * 0.82;
+        } else {
+          // Calm ambient breathing wave while paused
+          amp = 0.13 + 0.08 * Math.sin(now * 0.0022 + i * 0.34);
+        }
+        const barH = Math.max(6 * dpr, amp * h * 0.78);
+        const x = i * gap + (gap - barW) / 2;
+        const y = midY - barH / 2;
+
+        const grad = ctx2d.createLinearGradient(0, y, 0, y + barH);
+        const isAmber = i % 3 !== 0;
+        if (playing) {
+          grad.addColorStop(0, isAmber ? "#f8c77a" : "#7dd3fc");
+          grad.addColorStop(1, isAmber ? "#d97745" : "#38bdf8");
+        } else {
+          grad.addColorStop(0, "rgba(246,178,94,0.45)");
+          grad.addColorStop(1, "rgba(217,119,69,0.28)");
+        }
+        ctx2d.fillStyle = grad;
+        ctx2d.beginPath();
+        ctx2d.roundRect(x, y, barW, barH, barW / 2);
+        ctx2d.fill();
+      }
+      vizRaf = requestAnimationFrame(draw);
+    }
+    vizRaf = requestAnimationFrame(draw);
+  }
+
+  function renderAudioStudio() {
+    const audios = (activeSpace?.artifacts?.audios) || [];
+    if (!audios.length) {
+      stopAudioPlayer();
+      audioHeroSlot.innerHTML = `<div class="panel-placeholder">Create a <strong>Brief</strong>, <strong>Deep Dive</strong>, or two-host <strong>Conversation</strong> episode from this Space’s sources.<br/><span class="muted-xs">All generated episodes stay saved in this Space.</span></div>`;
+      audioLibrarySlot.innerHTML = "";
+      return;
+    }
+
+    const ep = audios.find((a) => a.id === currentEpisodeId) || audios[0];
+    currentEpisodeId = ep.id;
+
+    const hostsHtml = (ep.hosts || ["Bodhi"]).map((h, i) => {
+      const cls = ep.format === "conversation" ? (i === 0 ? "a" : "b") : "";
+      return `<span class="host-pill ${cls}">${escapeHtml(h)}</span>`;
+    }).join("");
+
+    const turns = Array.isArray(ep.turns) && ep.turns.length
+      ? ep.turns
+      : [{ role: "narration", name: "Bodhi", text: ep.script || "" }];
+
+    const transcriptHtml = turns.map((t) => `
+      <div class="turn-row">
+        <span class="turn-speaker ${escapeHtml(t.role || "")}">${escapeHtml(t.name || "Bodhi")}</span>
+        <div>${escapeHtml(t.text || "")}</div>
+      </div>`).join("");
+
+    audioHeroSlot.innerHTML = `
+      <div class="audio-hero">
+        <div class="ah-top">
+          <div>
+            <div class="ah-badges">
+              <span class="tag-pill amber">${escapeHtml(FORMAT_LABELS[ep.format] || ep.format)}</span>
+              <span class="tag-pill">${escapeHtml(ep.length)}</span>
+              <span class="tag-pill">${escapeHtml(LANG_LABELS[ep.language] || ep.language)}</span>
+              ${ep.duration ? `<span class="tag-pill teal">${fmtTime(ep.duration)}</span>` : ""}
+            </div>
+            <div class="ah-title">${escapeHtml(ep.title || "Audio Overview")}</div>
+            <div class="ah-sub">${escapeHtml(ep.subtitle || "")}</div>
+          </div>
+          <div class="ah-hosts">${hostsHtml}</div>
+        </div>
+
+        <div class="viz-wrap">
+          <canvas id="audioVizCanvas"></canvas>
+        </div>
+
+        <div class="scrub-row">
+          <span class="time-lbl" id="audioCurTime">0:00</span>
+          <div class="scrub-bar" id="audioScrub">
+            <div class="scrub-fill" id="audioScrubFill"></div>
+            <div class="scrub-thumb" id="audioScrubThumb"></div>
+          </div>
+          <span class="time-lbl" id="audioDurTime">${ep.duration ? fmtTime(ep.duration) : "0:00"}</span>
+        </div>
+
+        <div class="transport-row">
+          <div class="transport-left">
+            <button class="skip-btn" id="skipBackBtn">−10s</button>
+            <button class="play-fab" id="playFabBtn" aria-label="Play / Pause">
+              <svg id="playFabIcon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="7,5 20,12 7,19"/>
+              </svg>
+            </button>
+            <button class="skip-btn" id="skipFwdBtn">+10s</button>
+          </div>
+          <div class="transport-right">
+            <button class="speed-btn" id="speedBtn">${playbackSpeed}×</button>
+            <button class="skip-btn" id="toggleTranscriptBtn">${showTranscript ? "Hide transcript" : "Transcript"}</button>
+            <a class="skip-btn" href="${escapeHtml(ep.url)}" download>Download</a>
+          </div>
+        </div>
+
+        <div class="transcript-drawer ${showTranscript ? "" : "hidden"}" id="transcriptDrawer">
+          ${transcriptHtml}
+        </div>
+      </div>`;
+
+    // Wire audio element & visualizer
+    stopAudioPlayer();
+    audioEl = new Audio(ep.url);
+    audioEl.crossOrigin = "anonymous";
+    audioEl.playbackRate = playbackSpeed;
+
+    const canvas = $("audioVizCanvas");
+    connectAudioVisualizer(audioEl, canvas);
+
+    const playIcon = $("playFabIcon");
+    const curLbl = $("audioCurTime");
+    const durLbl = $("audioDurTime");
+    const fill = $("audioScrubFill");
+    const thumb = $("audioScrubThumb");
+
+    const setPlayIcon = (playing) => {
+      playIcon.innerHTML = playing
+        ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
+        : '<polygon points="7,5 20,12 7,19"/>';
+    };
+
+    audioEl.addEventListener("loadedmetadata", () => {
+      if (isFinite(audioEl.duration)) durLbl.textContent = fmtTime(audioEl.duration);
+    });
+    audioEl.addEventListener("timeupdate", () => {
+      if (!audioEl || !isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+      const pct = (audioEl.currentTime / audioEl.duration) * 100;
+      fill.style.width = `${pct}%`;
+      thumb.style.left = `${pct}%`;
+      curLbl.textContent = fmtTime(audioEl.currentTime);
+    });
+    audioEl.addEventListener("play", () => setPlayIcon(true));
+    audioEl.addEventListener("pause", () => setPlayIcon(false));
+    audioEl.addEventListener("ended", () => setPlayIcon(false));
+
+    $("playFabBtn").addEventListener("click", () => {
+      if (!audioEl) return;
+      if (audioEl.paused) audioEl.play().catch(() => {});
+      else audioEl.pause();
+    });
+    $("skipBackBtn").addEventListener("click", () => {
+      if (audioEl) audioEl.currentTime = Math.max(0, audioEl.currentTime - 10);
+    });
+    $("skipFwdBtn").addEventListener("click", () => {
+      if (audioEl && isFinite(audioEl.duration)) {
+        audioEl.currentTime = Math.min(audioEl.duration, audioEl.currentTime + 10);
+      }
+    });
+    $("audioScrub").addEventListener("click", (e) => {
+      if (!audioEl || !isFinite(audioEl.duration)) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      audioEl.currentTime = pct * audioEl.duration;
+    });
+    const speeds = [1.0, 1.25, 1.5, 2.0];
+    $("speedBtn").addEventListener("click", () => {
+      const idx = (speeds.indexOf(playbackSpeed) + 1) % speeds.length;
+      playbackSpeed = speeds[idx];
+      if (audioEl) audioEl.playbackRate = playbackSpeed;
+      $("speedBtn").textContent = `${playbackSpeed}×`;
+    });
+    $("toggleTranscriptBtn").addEventListener("click", () => {
+      showTranscript = !showTranscript;
+      $("transcriptDrawer").classList.toggle("hidden", !showTranscript);
+      $("toggleTranscriptBtn").textContent = showTranscript ? "Hide transcript" : "Transcript";
+    });
+
+    // Saved Episodes Library
+    audioLibrarySlot.innerHTML = `
+      <div class="ep-lib-head">
+        <span>Saved in this Space</span>
+        <span class="count-pill">${audios.length}</span>
+      </div>
+      <div class="ep-list" id="epList"></div>`;
+    const epList = $("epList");
+    for (const item of audios) {
+      const row = document.createElement("div");
+      row.className = `ep-row ${item.id === currentEpisodeId ? "active" : ""}`;
+      row.innerHTML = `
+        <div class="ep-play-mini">${item.id === currentEpisodeId ? "❚❚" : "▶"}</div>
+        <div class="ep-info">
+          <div class="ep-info-title">${escapeHtml(item.title || "Audio Overview")}</div>
+          <div class="ep-info-meta">
+            <span>${escapeHtml(FORMAT_LABELS[item.format] || item.format)}</span>
+            <span>·</span>
+            <span>${escapeHtml(LANG_LABELS[item.language] || item.language)}</span>
+            ${item.duration ? `<span>·</span><span>${fmtTime(item.duration)}</span>` : ""}
+          </div>
+        </div>
+        <button class="ep-del" title="Delete episode">×</button>`;
+      row.addEventListener("click", (e) => {
+        if (e.target.classList.contains("ep-del")) {
+          e.stopPropagation();
+          deleteEpisode(item.id);
+          return;
+        }
+        currentEpisodeId = item.id;
+        renderAudioStudio();
+        audioEl?.play().catch(() => {});
+      });
+      epList.appendChild(row);
+    }
+  }
+
+  async function deleteEpisode(recordId) {
+    if (!activeSpace) return;
+    await fetch(`/api/spaces/${activeSpace.id}/audio/${recordId}`, { method: "DELETE" });
+    activeSpace.artifacts.audios = (activeSpace.artifacts.audios || []).filter((a) => a.id !== recordId);
+    if (currentEpisodeId === recordId) {
+      currentEpisodeId = activeSpace.artifacts.audios[0]?.id || null;
+    }
+    renderAudioStudio();
+    toast("Episode deleted");
+  }
+
+  async function generateAudio() {
+    if (!activeSpace) return;
+    const ids = selectedSourceIds();
+    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    genAudioBtn.disabled = true;
+    genAudioBtn.textContent = "Generating…";
+
+    const genBanner = document.createElement("div");
+    genBanner.className = "generating-card";
+    genBanner.innerHTML = `<div class="thinking-dots"><span></span><span></span><span></span></div><span>Writing script & recording your ${escapeHtml(FORMAT_LABELS[audioFormat] || "audio")} episode (${escapeHtml(LANG_LABELS[outputLang.value] || outputLang.value)})…</span>`;
+    audioHeroSlot.prepend(genBanner);
+
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/audio`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          format: audioFormat,
+          length: audioLength,
+          language: outputLang.value,
+          focus_prompt: audioFocusInput.value.trim(),
+          speaker: audioSpeakerSelect ? audioSpeakerSelect.value : "auto",
+          source_ids: ids,
+        }),
+      });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Could not create audio.");
+      const rec = await resp.json();
+      activeSpace.artifacts = activeSpace.artifacts || {};
+      activeSpace.artifacts.audios = activeSpace.artifacts.audios || [];
+      activeSpace.artifacts.audios.unshift(rec);
+      currentEpisodeId = rec.id;
+      renderAudioStudio();
+      toast("Episode ready & saved to Space");
+    } catch (err) {
+      genBanner.innerHTML = `<span style="color:#fb7185;">${escapeHtml(err.message)}</span>`;
+    } finally {
+      genAudioBtn.disabled = false;
+      genAudioBtn.textContent = "+ Generate";
+    }
+  }
+
+  // ---- Flashcards 3D Flip Deck ----
+  function renderFlashcards() {
+    const { cards, idx, flipped, grid } = flashState;
+    if (!cards.length) {
+      flashBody.innerHTML = `<div class="panel-placeholder">Generate interactive flip flashcards to master key concepts & formulas.</div>`;
+      return;
+    }
+
+    if (grid) {
+      const items = cards.map((c, i) => `
+        <div class="fc-mini">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="tag-pill amber">${escapeHtml(c.tag || "Card")}</span>
+            <span class="muted-xs">#${i + 1}</span>
+          </div>
+          <div class="md-content" style="font-size:14px;font-weight:500;">${renderRichMarkdown(c.front)}</div>
+          <div class="fc-mini-back md-content">${renderRichMarkdown(c.back)}</div>
+        </div>`).join("");
+      flashBody.innerHTML = `
+        <div style="max-width:960px;margin:0 auto;display:flex;justify-content:flex-end;margin-bottom:12px;">
+          <button class="ghost-btn" id="fcToggleGrid">Deck view</button>
+        </div>
+        <div class="fc-grid">${items}</div>`;
+      $("fcToggleGrid").addEventListener("click", () => { flashState.grid = false; renderFlashcards(); });
+      typesetMath(flashBody);
+      return;
+    }
+
+    const card = cards[idx] || cards[0];
+    const pct = ((idx + 1) / cards.length) * 100;
+    flashBody.innerHTML = `
+      <div class="fc-wrap">
+        <div class="fc-top-bar">
+          <span class="fc-progress-txt">Card ${idx + 1} of ${cards.length}</span>
+          <div style="display:flex;gap:8px;">
+            <button class="ghost-btn" id="fcShuffleBtn">Shuffle</button>
+            <button class="ghost-btn" id="fcToggleGrid">Grid view</button>
+          </div>
+        </div>
+        <div class="fc-progress-track"><div class="fc-progress-fill" style="width:${pct}%"></div></div>
+        <div class="fc-scene" id="fcScene">
+          <div class="fc-card ${flipped ? "flipped" : ""}" id="fcCard">
+            <div class="fc-face front">
+              <span class="tag-pill amber">${escapeHtml(card.tag || "Concept")}</span>
+              <div class="fc-face-content md-content">${renderRichMarkdown(card.front)}</div>
+              <span class="fc-hint">Click or press Space to flip</span>
+            </div>
+            <div class="fc-face back">
+              <span class="tag-pill teal">Answer</span>
+              <div class="fc-face-content md-content">${renderRichMarkdown(card.back)}</div>
+              <span class="fc-hint">Click or press Space to flip back</span>
+            </div>
+          </div>
+        </div>
+        <div class="fc-controls">
+          <button class="ghost-btn" id="fcPrevBtn">← Previous</button>
+          <button class="btn-amber" id="fcFlipBtn">${flipped ? "Show Question" : "Reveal Answer"}</button>
+          <button class="ghost-btn" id="fcNextBtn">Next →</button>
+        </div>
+      </div>`;
+
+    const doFlip = () => {
+      flashState.flipped = !flashState.flipped;
+      $("fcCard").classList.toggle("flipped", flashState.flipped);
+      $("fcFlipBtn").textContent = flashState.flipped ? "Show Question" : "Reveal Answer";
+    };
+    $("fcScene").addEventListener("click", doFlip);
+    $("fcFlipBtn").addEventListener("click", doFlip);
+    $("fcPrevBtn").addEventListener("click", () => {
+      flashState.idx = (flashState.idx - 1 + cards.length) % cards.length;
+      flashState.flipped = false;
+      renderFlashcards();
+    });
+    $("fcNextBtn").addEventListener("click", () => {
+      flashState.idx = (flashState.idx + 1) % cards.length;
+      flashState.flipped = false;
+      renderFlashcards();
+    });
+    $("fcShuffleBtn").addEventListener("click", () => {
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+      flashState.idx = 0;
+      flashState.flipped = false;
+      renderFlashcards();
+      toast("Cards shuffled");
+    });
+    $("fcToggleGrid").addEventListener("click", () => { flashState.grid = true; renderFlashcards(); });
+    typesetMath(flashBody);
+  }
+
+  async function generateFlashcards() {
+    if (!activeSpace) return;
+    const ids = selectedSourceIds();
+    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    genFlashBtn.disabled = true;
+    flashBody.innerHTML = `<div class="panel-placeholder">Creating flashcards…</div>`;
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/flashcards`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: outputLang.value,
+          num_cards: flashCount,
+          focus_prompt: flashFocusInput.value.trim(),
+          source_ids: ids,
+        }),
+      });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Could not create flashcards.");
+      const rec = await resp.json();
+      flashState = { cards: rec.cards || [], idx: 0, flipped: false, grid: false };
+      renderFlashcards();
+      toast(`${flashState.cards.length} flashcards ready`);
+    } catch (err) {
+      flashBody.innerHTML = `<div class="panel-placeholder">Error: ${escapeHtml(err.message)}</div>`;
+    } finally {
+      genFlashBtn.disabled = false;
+    }
+  }
+
+  // ---- Infographics ----
+  function renderInfographic(data) {
+    const metrics = (data.metrics || []).map((m) => `
+      <div class="metric-card">
+        <div class="metric-val">${escapeHtml(m.value)}</div>
+        <div class="metric-lbl">${escapeHtml(m.label)}</div>
+        <div class="metric-note">${escapeHtml(m.note || "")}</div>
+      </div>`).join("");
+
+    const bars = ((data.chart && data.chart.bars) || []).map((b) => {
+      const val = Math.max(5, Math.min(100, Number(b.value) || 50));
+      return `<div class="bar-row"><span>${escapeHtml(b.label)}</span><div class="bar-track"><div class="bar-fill" style="width:${val}%"></div></div><span class="muted-xs">${val}</span></div>`;
+    }).join("");
+
+    const flow = (data.flow || []).map((f) => `
+      <div class="flow-card">
+        <div class="flow-num">${escapeHtml(f.step || "")}</div>
+        <h4>${escapeHtml(f.title || "")}</h4>
+        <p>${escapeHtml(f.detail || "")}</p>
+      </div>`).join("");
+
+    const takeaways = (data.takeaways || []).map((t) => `<li>${escapeHtml(t)}</li>`).join("");
+
+    infoBody.innerHTML = `
+      <div class="info-wrap">
+        <div class="info-hero">
+          <h2>${escapeHtml(data.title || "Key Insights")}</h2>
+          <p class="muted-sm">${escapeHtml(data.subtitle || "")}</p>
+        </div>
+        ${metrics ? `<div class="metrics-grid">${metrics}</div>` : ""}
+        ${bars ? `<div class="chart-card"><h3>${escapeHtml(data.chart?.title || "Highlights")}</h3>${bars}</div>` : ""}
+        ${flow ? `<div class="flow-grid">${flow}</div>` : ""}
+        ${takeaways ? `<div class="takeaways-card"><h3 style="font-family:var(--font-display);font-size:14px;margin-bottom:8px;">Key Takeaways</h3><ul>${takeaways}</ul></div>` : ""}
+      </div>`;
+  }
+
+  async function generateInfographic() {
+    if (!activeSpace) return;
+    const ids = selectedSourceIds();
+    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    genInfoBtn.disabled = true;
+    infoBody.innerHTML = `<div class="panel-placeholder">Extracting visual insights across selected sources…</div>`;
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/infographic`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: outputLang.value, source_ids: ids }),
+      });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Infographic failed");
+      renderInfographic((await resp.json()).data);
+    } catch (err) {
+      infoBody.innerHTML = `<div class="panel-placeholder">Error: ${escapeHtml(err.message)}</div>`;
+    } finally {
+      genInfoBtn.disabled = false;
+    }
+  }
+
+  // ---- Quiz ----
+  function renderQuiz(questions) {
+    let score = 0;
+    let answered = 0;
+    const total = questions.length;
+    const wrap = document.createElement("div");
+    wrap.className = "quiz-wrap";
+    const scorePill = document.createElement("div");
+    scorePill.className = "quiz-score";
+    scorePill.textContent = `Score: 0 / ${total}`;
+    wrap.appendChild(scorePill);
+
+    questions.forEach((q, qi) => {
+      const card = document.createElement("div");
+      card.className = "q-card";
+      card.innerHTML = `<div class="q-title md-content">${qi + 1}. ${renderRichMarkdown(q.question)}</div>`;
+      const opts = document.createElement("div");
+      opts.className = "q-opts";
+      const exp = document.createElement("div");
+      exp.className = "q-exp md-content hidden";
+      exp.innerHTML = renderRichMarkdown(q.explanation || "");
+
+      (q.options || []).forEach((optText, oi) => {
+        const btn = document.createElement("button");
+        btn.className = "q-opt";
+        btn.innerHTML = renderRichMarkdown(optText);
+        btn.addEventListener("click", () => {
+          opts.querySelectorAll(".q-opt").forEach((b, idx) => {
+            b.disabled = true;
+            if (idx === q.answer_index) b.classList.add("correct");
+          });
+          if (oi === q.answer_index) score++;
+          else btn.classList.add("wrong");
+          answered++;
+          scorePill.textContent = `Score: ${score} / ${total} (${answered} answered)`;
+          if (q.explanation) exp.classList.remove("hidden");
+        });
+        opts.appendChild(btn);
+      });
+
+      card.appendChild(opts);
+      card.appendChild(exp);
+      wrap.appendChild(card);
+    });
+
+    quizBody.innerHTML = "";
+    quizBody.appendChild(wrap);
+    typesetMath(wrap);
+  }
+
+  async function generateQuiz() {
+    if (!activeSpace) return;
+    const ids = selectedSourceIds();
+    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    genQuizBtn.disabled = true;
+    quizBody.innerHTML = `<div class="panel-placeholder">Creating your quiz…</div>`;
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/quiz`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: outputLang.value, num_questions: quizCount, source_ids: ids }),
+      });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Quiz failed");
+      renderQuiz((await resp.json()).questions || []);
+    } catch (err) {
+      quizBody.innerHTML = `<div class="panel-placeholder">Error: ${escapeHtml(err.message)}</div>`;
+    } finally {
+      genQuizBtn.disabled = false;
+    }
+  }
+
+  // ---- Files & Export Studio (HTML+MathJax, PDF, DOCX, CSV, MD) ----
+  function fmtBytes(b) {
+    const n = Number(b) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function renderExports() {
+    const items = activeSpace?.artifacts?.exports || [];
+    if (!items.length) {
+      exportBody.innerHTML = `<div class="panel-placeholder">Create polished, downloadable <strong>HTML pages</strong> (with MathJax), <strong>PDFs</strong>, <strong>Word (.docx)</strong>, <strong>CSV</strong> spreadsheets, or <strong>Markdown</strong> files from your Space.</div>`;
+      return;
+    }
+
+    const wrap = document.createElement("div");
+    wrap.className = "exp-list";
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "exp-row";
+      const canPreview = item.format === "html" || item.format === "pdf";
+      row.innerHTML = `
+        <span class="exp-badge ${escapeHtml(item.format)}">${escapeHtml(item.format)}</span>
+        <div class="exp-info">
+          <div class="exp-title">${escapeHtml(item.title)}</div>
+          <div class="exp-meta">
+            <span>${escapeHtml(LANG_LABELS[item.language] || item.language)}</span>
+            <span>·</span>
+            <span>${fmtBytes(item.size_bytes)}</span>
+            <span>·</span>
+            <span>${formatRelative(item.created_at)}</span>
+          </div>
+        </div>
+        <div class="exp-actions">
+          ${canPreview ? `<button class="ghost-btn" data-preview="1">Preview</button>` : ""}
+          <a class="ghost-btn" href="${escapeHtml(item.download_url)}" download="${escapeHtml(item.stored_name)}">Download</a>
+          <button class="ep-del" data-del="1" title="Delete file">×</button>
+        </div>`;
+      row.querySelector("[data-preview]")?.addEventListener("click", () => openExportPreview(item));
+      row.querySelector("[data-del]").addEventListener("click", async () => {
+        await fetch(`/api/spaces/${activeSpace.id}/exports/${item.id}`, { method: "DELETE" });
+        activeSpace.artifacts.exports = (activeSpace.artifacts.exports || []).filter((e) => e.id !== item.id);
+        renderExports();
+        toast("File deleted");
+      });
+      wrap.appendChild(row);
+    }
+    exportBody.innerHTML = "";
+    exportBody.appendChild(wrap);
+  }
+
+  async function generateExport() {
+    if (!activeSpace) return;
+    const fromVal = exportFromSelect.value;
+    const ids = selectedSourceIds();
+    if (fromVal === "custom" && !ids.length) {
+      toast("Select at least one PDF source first.");
+      return;
+    }
+    genExportBtn.disabled = true;
+    genExportBtn.textContent = "Creating…";
+    const banner = document.createElement("div");
+    banner.className = "generating-card";
+    banner.style.marginBottom = "14px";
+    banner.innerHTML = `<div class="thinking-dots"><span></span><span></span><span></span></div><span>Building your ${escapeHtml(exportFormat.toUpperCase())} file…</span>`;
+    if (exportBody.querySelector(".panel-placeholder")) exportBody.innerHTML = "";
+    exportBody.prepend(banner);
+
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/exports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          format: exportFormat,
+          from_artifact: fromVal,
+          language: outputLang.value,
+          focus_prompt: exportFocusInput.value.trim(),
+          source_ids: fromVal === "custom" ? ids : null,
+        }),
+      });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Export failed.");
+      const rec = await resp.json();
+      activeSpace.artifacts = activeSpace.artifacts || {};
+      activeSpace.artifacts.exports = activeSpace.artifacts.exports || [];
+      activeSpace.artifacts.exports.unshift(rec);
+      renderExports();
+      toast(`Created ${rec.format.toUpperCase()} file`);
+    } catch (err) {
+      banner.innerHTML = `<span style="color:#fb7185;">${escapeHtml(err.message)}</span>`;
+    } finally {
+      genExportBtn.disabled = false;
+      genExportBtn.textContent = "Create File";
+    }
+  }
+
+  // ---- GOATed Live Voice Mode (Orb + Auto-VAD + Live Subtitles + Sarvam STT/TTS) ----
+  const voiceOverlay = $("voiceOverlay");
+  const voiceOrbCanvas = $("voiceOrbCanvas");
+  const voiceStateLabel = $("voiceStateLabel");
+  const voiceActionLabel = $("voiceActionLabel");
+  const vsubUser = $("vsubUser");
+  const vsubAi = $("vsubAi");
+
+  let voiceActive = false;
+  let voiceMuted = false;
+  let voiceShowCC = true;
+  let voiceState = "idle"; // idle | listening | thinking | speaking
+  let voiceSessionToken = 0;
+
+  let vStream = null;
+  let vMicCtx = null;
+  let vMicAnalyser = null;
+  let vMicProcessor = null;
+  let vMicSource = null;
+  let vPcmChunks = [];
+  let vPreRollChunks = [];
+  let vSampleRate = 16000;
+  let vListeningActive = false;
+  let vVadRaf = null;
+  let vHasSpoken = false;
+  let vLoudFrames = 0;
+  let vSpeechActiveMs = 0;
+  let vNoiseFloor = 0.01;
+  let vLastVadTime = 0;
+  let vSpeechStart = 0;
+  let vSilenceStart = 0;
+  let vEnergyLevel = 0;
+
+  // Encode Float32 PCM samples -> crisp 16 kHz mono PCM WAV (Sarvam's #1 recommended format!)
+  function encodeWav16k(floatChunks, inputRate) {
+    let totalLen = 0;
+    for (const c of floatChunks) totalLen += c.length;
+    const merged = new Float32Array(totalLen);
+    let offset = 0;
+    for (const c of floatChunks) { merged.set(c, offset); offset += c.length; }
+
+    const targetRate = 16000;
+    let samples = merged;
+    if (inputRate !== targetRate && inputRate > targetRate) {
+      const ratio = inputRate / targetRate;
+      const newLen = Math.floor(merged.length / ratio);
+      samples = new Float32Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        samples[i] = merged[Math.floor(i * ratio)];
+      }
+    }
+
+    const buf = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buf);
+    const writeStr = (pos, s) => { for (let i = 0; i < s.length; i++) view.setUint8(pos + i, s.charCodeAt(i)); };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 1, true); // mono
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+    let p = 44;
+    for (let i = 0; i < samples.length; i++, p += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(p, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+
+  let vAudioEl = null;
+  let vPlayCtx = null;
+  let vPlayAnalyser = null;
+  let vPlaySource = null;
+  let vOrbRaf = null;
+
+  function setVoiceState(st, label, btnLabel) {
+    voiceState = st;
+    voiceOverlay.dataset.vstate = st;
+    voiceStateLabel.textContent = label;
+    voiceActionLabel.textContent = btnLabel;
+  }
+
+  async function openVoiceMode() {
+    if (!activeSpace) return;
+    const ids = selectedSourceIds();
+    if (!ids.length) { toast("Upload & select at least one PDF source first."); return; }
+
+    stopAudioPlayer();
+    voiceActive = true;
+    voiceMuted = false;
+    $("voiceMuteBtn").classList.remove("muted");
+    $("voiceSpaceName").textContent = activeSpace.name;
+    $("voiceSrcPill").textContent = `${ids.length} source${ids.length === 1 ? "" : "s"}`;
+    // Default to Auto so speaking or requesting ANY Sarvam language works naturally!
+    if (!$("voiceLangSelect").value) $("voiceLangSelect").value = "auto";
+    vsubUser.textContent = "";
+    vsubAi.textContent = "";
+    voiceOverlay.classList.remove("hidden");
+
+    startVoiceOrbLoop();
+    await startListeningTurn();
+  }
+
+  async function closeVoiceMode() {
+    if (!voiceActive) { voiceOverlay.classList.add("hidden"); return; }
+    voiceActive = false;
+    voiceSessionToken++;
+    stopListeningTurn(true);
+    stopVoicePlayback();
+    if (vOrbRaf) { cancelAnimationFrame(vOrbRaf); vOrbRaf = null; }
+    if (vMicProcessor) { try { vMicProcessor.disconnect(); } catch (_) {} vMicProcessor = null; }
+    if (vMicSource) { try { vMicSource.disconnect(); } catch (_) {} vMicSource = null; }
+    if (vStream) {
+      vStream.getTracks().forEach((t) => t.stop());
+      vStream = null;
+    }
+    if (vMicCtx) { vMicCtx.close().catch(() => {}); vMicCtx = null; }
+    voiceOverlay.classList.add("hidden");
+
+    // Refresh Space chat history so every spoken turn appears cleanly in Chat!
+    if (activeSpace) {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}`);
+      if (resp.ok) {
+        activeSpace = await resp.json();
+        renderChatHistory(activeSpace.chat_history || []);
+      }
+    }
+  }
+
+  function toggleVoiceMute() {
+    voiceMuted = !voiceMuted;
+    $("voiceMuteBtn").classList.toggle("muted", voiceMuted);
+    if (voiceMuted && voiceState === "listening") {
+      stopListeningTurn(true);
+      setVoiceState("idle", "Muted — tap to speak", "Speak");
+    } else if (!voiceMuted && voiceState === "idle" && voiceActive) {
+      startListeningTurn();
+    }
+  }
+
+  function handleVoicePrimaryTap() {
+    if (!voiceActive) return;
+    if (voiceState === "speaking") {
+      // Instant barge-in interrupt!
+      stopVoicePlayback();
+      startListeningTurn();
+    } else if (voiceState === "listening") {
+      // Manual send immediately
+      stopListeningTurn(false);
+    } else if (voiceState === "idle") {
+      startListeningTurn();
+    }
+  }
+
+  function stopVoicePlayback() {
+    if (vAudioEl) {
+      vAudioEl.pause();
+      vAudioEl.src = "";
+      vAudioEl = null;
+    }
+    vPlaySource = null;
+  }
+
+  async function ensureMic() {
+    if (vStream) return vStream;
+    vStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    vMicCtx = new (window.AudioContext || window.webkitAudioContext)();
+    vSampleRate = vMicCtx.sampleRate || 48000;
+    vMicSource = vMicCtx.createMediaStreamSource(vStream);
+    vMicAnalyser = vMicCtx.createAnalyser();
+    vMicAnalyser.fftSize = 256;
+    vMicSource.connect(vMicAnalyser);
+
+    // Lightweight PCM tap with pre-roll ring buffer (keeps only ~0.65s before speech starts!)
+    vMicProcessor = vMicCtx.createScriptProcessor(4096, 1, 1);
+    vMicProcessor.onaudioprocess = (ev) => {
+      if (!vListeningActive) return;
+      const copy = new Float32Array(ev.inputBuffer.getChannelData(0));
+      if (vHasSpoken) {
+        vPcmChunks.push(copy);
+      } else {
+        vPreRollChunks.push(copy);
+        // Keep max ~8 buffers (~0.68s @ 48kHz) so first syllable is never clipped & dead silence isn't sent
+        const maxPre = Math.max(4, Math.ceil((vSampleRate * 0.7) / 4096));
+        while (vPreRollChunks.length > maxPre) vPreRollChunks.shift();
+      }
+    };
+    vMicSource.connect(vMicProcessor);
+    // Connect to destination via silent gain so onaudioprocess fires cleanly in all browsers
+    const silent = vMicCtx.createGain();
+    silent.gain.value = 0;
+    vMicProcessor.connect(silent);
+    silent.connect(vMicCtx.destination);
+    return vStream;
+  }
+
+  async function startListeningTurn() {
+    if (!voiceActive || voiceMuted) return;
+    const token = ++voiceSessionToken;
+    stopVoicePlayback();
+
+    try {
+      await ensureMic();
+      if (!voiceActive || token !== voiceSessionToken) return;
+      if (vMicCtx?.state === "suspended") await vMicCtx.resume();
+
+      vPcmChunks = [];
+      vPreRollChunks = [];
+      vHasSpoken = false;
+      vLoudFrames = 0;
+      vSpeechActiveMs = 0;
+      vNoiseFloor = 0.012;
+      vSpeechStart = 0;
+      vSilenceStart = 0;
+      vLastVadTime = performance.now();
+      const listenStart = vLastVadTime;
+      vListeningActive = true;
+
+      setVoiceState("listening", "Listening…", "Send");
+
+      // Studio-grade adaptive VAD:
+      //  1) Calibrates room noise floor during first 350ms
+      //  2) Requires ~120ms (6 frames) of sustained speech to trigger (ignores taps/coughs/echo)
+      //  3) Pre-rolls ~0.7s before speech so first word is intact with zero dead silence
+      //  4) Waits 1.65s of silence after real speech before sending (natural mid-sentence pauses ok!)
+      //  5) Measures 27s safety cap from vSpeechStart, NOT listenStart!
+      const timeData = new Uint8Array(vMicAnalyser.fftSize);
+      const vadTick = (now) => {
+        if (!voiceActive || token !== voiceSessionToken || voiceState !== "listening") return;
+        const dt = Math.min(100, Math.max(0, now - vLastVadTime));
+        vLastVadTime = now;
+
+        vMicAnalyser.getByteTimeDomainData(timeData);
+        let sumSq = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const v = (timeData[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / timeData.length);
+        vEnergyLevel = vEnergyLevel * 0.7 + Math.min(1, rms * 5.0) * 0.3;
+
+        // Continuously adapt noise floor while user is NOT speaking
+        if (!vHasSpoken && rms < 0.045) {
+          vNoiseFloor = vNoiseFloor * 0.9 + rms * 0.1;
+        }
+        // Wait 250ms before allowing auto-trigger to avoid speaker-tail self-trigger
+        if (now - listenStart < 250) {
+          vVadRaf = requestAnimationFrame(vadTick);
+          return;
+        }
+
+        const startThreshold = Math.max(0.036, Math.min(0.11, vNoiseFloor * 2.9));
+        const holdThreshold = Math.max(0.024, startThreshold * 0.68);
+
+        if (!vHasSpoken) {
+          if (rms > startThreshold) {
+            vLoudFrames++;
+            if (vLoudFrames >= 6) {
+              vHasSpoken = true;
+              vSpeechStart = now;
+              vSpeechActiveMs = dt * 6;
+              // Move pre-roll buffer into the live capture so no syllable is clipped
+              vPcmChunks = vPreRollChunks.slice();
+              vPreRollChunks = [];
+              vsubUser.textContent = "";
+              vsubAi.textContent = "";
+              setVoiceState("listening", "Hearing you…", "Send");
+            }
+          } else {
+            vLoudFrames = Math.max(0, vLoudFrames - 1);
+          }
+        } else {
+          if (rms > holdThreshold) {
+            vSpeechActiveMs += dt;
+            vSilenceStart = 0;
+          } else {
+            if (!vSilenceStart) vSilenceStart = now;
+            else if (now - vSilenceStart > 1650 && now - vSpeechStart > 700) {
+              stopListeningTurn(false);
+              return;
+            }
+          }
+          // Safety cap strictly from when user actually started speaking (<30s Sarvam REST limit)
+          if (now - vSpeechStart > 27000) {
+            stopListeningTurn(false);
+            return;
+          }
+        }
+
+        vVadRaf = requestAnimationFrame(vadTick);
+      };
+      vVadRaf = requestAnimationFrame(vadTick);
+    } catch (_) {
+      vListeningActive = false;
+      setVoiceState("idle", "Mic permission needed", "Retry");
+      toast("Allow microphone access to use Live Voice.");
+    }
+  }
+
+  function stopListeningTurn(discard = false) {
+    if (vVadRaf) { cancelAnimationFrame(vVadRaf); vVadRaf = null; }
+    const wasListening = vListeningActive;
+    const hadEnoughSpeech = vHasSpoken && vSpeechActiveMs >= 300;
+    vListeningActive = false;
+    vHasSpoken = false;
+    const captured = vPcmChunks;
+    vPcmChunks = [];
+    vPreRollChunks = [];
+
+    if (!wasListening || discard || !voiceActive) return;
+
+    // If manual Send tapped before speech detection triggered, use whatever was in capture
+    if (!hadEnoughSpeech && captured.length === 0) {
+      startListeningTurn();
+      return;
+    }
+
+    const wavBlob = encodeWav16k(captured, vSampleRate);
+    // Discard tiny noise blips (< ~0.45s of 16kHz 16-bit mono PCM)
+    if (wavBlob.size < 14000) {
+      startListeningTurn();
+      return;
+    }
+    sendVoiceTurn(wavBlob, voiceSessionToken);
+  }
+
+  async function sendVoiceTurn(blob, token) {
+    setVoiceState("thinking", "Thinking…", "Wait");
+    vsubUser.textContent = "";
+    vsubAi.textContent = "";
+
+    const form = new FormData();
+    form.append("file", blob, "speech.wav");
+    form.append("language", $("voiceLangSelect").value || "auto");
+    form.append("speaker", $("voiceSpeakerSelect")?.value || "auto");
+    form.append("source_ids", selectedSourceIds().join(","));
+
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/voice-turn`, { method: "POST", body: form });
+      if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).detail || "Voice error");
+      const data = await resp.json();
+      if (!voiceActive || token !== voiceSessionToken) return;
+
+      if (data.empty || !data.transcript) {
+        startListeningTurn();
+        return;
+      }
+
+      vsubUser.textContent = `“${data.transcript}”`;
+      if (!data.audio_base64) {
+        vsubAi.textContent = data.answer;
+        setTimeout(() => { if (voiceActive && token === voiceSessionToken) startListeningTurn(); }, 1800);
+        return;
+      }
+
+      await playVoiceReplySynced(data.audio_base64, data.answer, data.mime_type || "audio/wav", token);
+    } catch (err) {
+      if (!voiceActive || token !== voiceSessionToken) return;
+      toast(err.message);
+      setVoiceState("idle", "Tap to try again", "Speak");
+    }
+  }
+
+  function playVoiceReplySynced(base64, fullText, mimeType, token) {
+    return new Promise((resolve) => {
+      stopVoicePlayback();
+      setVoiceState("speaking", "Speaking · tap to interrupt", "Interrupt");
+
+      const el = new Audio(`data:${mimeType};base64,${base64}`);
+      vAudioEl = el;
+      const words = String(fullText || "").split(/\s+/).filter(Boolean);
+
+      try {
+        if (!vPlayCtx) vPlayCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (vPlayCtx.state === "suspended") vPlayCtx.resume();
+        vPlaySource = vPlayCtx.createMediaElementSource(el);
+        vPlayAnalyser = vPlayCtx.createAnalyser();
+        vPlayAnalyser.fftSize = 128;
+        vPlayAnalyser.smoothingTimeConstant = 0.78;
+        vPlaySource.connect(vPlayAnalyser);
+        vPlayAnalyser.connect(vPlayCtx.destination);
+      } catch (_) {}
+
+      const syncSub = () => {
+        if (!voiceActive || token !== voiceSessionToken || el.paused || el.ended) return;
+        if (isFinite(el.duration) && el.duration > 0) {
+          const prog = Math.min(1, el.currentTime / el.duration);
+          const count = Math.max(1, Math.ceil(words.length * prog));
+          vsubAi.textContent = words.slice(0, count).join(" ");
+          const subBox = $("voiceSubtitles");
+          if (subBox) subBox.scrollTop = subBox.scrollHeight;
+        }
+        requestAnimationFrame(syncSub);
+      };
+
+      el.onplay = () => requestAnimationFrame(syncSub);
+      el.onended = () => {
+        vsubAi.textContent = fullText;
+        resolve();
+        // 650ms echo cooldown prevents speaker reverb from self-triggering next turn!
+        if (voiceActive && token === voiceSessionToken && !voiceMuted) {
+          setTimeout(() => { if (voiceActive && token === voiceSessionToken) startListeningTurn(); }, 650);
+        }
+      };
+      el.onerror = () => resolve();
+      el.play().catch(() => {
+        vsubAi.textContent = fullText;
+        resolve();
+      });
+    });
+  }
+
+  // Hypnotic 60fps Fluid Audio-Reactive Orb Canvas
+  function startVoiceOrbLoop() {
+    if (vOrbRaf) cancelAnimationFrame(vOrbRaf);
+    const ctx = voiceOrbCanvas.getContext("2d");
+    const bins = new Uint8Array(64);
+
+    function draw(now) {
+      if (!voiceActive) return;
+      const w = voiceOrbCanvas.width;
+      const h = voiceOrbCanvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      ctx.clearRect(0, 0, w, h);
+
+      // Compute reactive energy from mic (listening) or speaker (speaking)
+      let energy = 0.08;
+      if (voiceState === "speaking" && vPlayAnalyser && vAudioEl && !vAudioEl.paused) {
+        vPlayAnalyser.getByteFrequencyData(bins);
+        let sum = 0;
+        for (let i = 0; i < 32; i++) sum += bins[i];
+        energy = Math.min(1, (sum / (32 * 255)) * 1.9);
+      } else if (voiceState === "listening") {
+        energy = Math.max(0.08, vEnergyLevel);
+      } else if (voiceState === "thinking") {
+        energy = 0.25 + 0.14 * Math.sin(now * 0.006);
+      }
+
+      const palette = {
+        listening: ["rgba(56, 189, 248,", "rgba(34, 211, 238,", "#bae6fd"],
+        thinking: ["rgba(167, 139, 250,", "rgba(246, 178, 94,", "#ede9fe"],
+        speaking: ["rgba(246, 178, 94,", "rgba(217, 119, 69,", "#fff6e5"],
+        idle: ["rgba(246, 178, 94,", "rgba(99, 102, 241,", "#f7f5f0"],
+      }[voiceState] || ["rgba(246, 178, 94,", "rgba(99, 102, 241,", "#f7f5f0"];
+
+      const t = now * (voiceState === "thinking" ? 0.004 : 0.0018);
+      const baseR = 112 + energy * 34;
+
+      // Outer harmonic resonance rings
+      for (let r = 0; r < 2; r++) {
+        ctx.beginPath();
+        const rad = baseR + 28 + r * 26 + energy * (18 + r * 14);
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.strokeStyle = `${palette[r]} ${0.14 + energy * 0.22 - r * 0.05})`;
+        ctx.lineWidth = r === 0 ? 1.8 : 1.1;
+        ctx.stroke();
+      }
+
+      // Layered organic fluid plasma blobs
+      for (let layer = 0; layer < 3; layer++) {
+        ctx.beginPath();
+        const pts = 72;
+        const speed = t * (layer === 0 ? 1 : layer === 1 ? -1.25 : 0.85);
+        for (let i = 0; i <= pts; i++) {
+          const ang = (i / pts) * Math.PI * 2;
+          const wave =
+            Math.sin(ang * (3 + layer) + speed) * (6 + energy * 18) +
+            Math.cos(ang * (5 - layer) - speed * 1.4) * (4 + energy * 12);
+          const rad = baseR - layer * 10 + wave;
+          const x = cx + Math.cos(ang) * rad;
+          const y = cy + Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+
+        const grad = ctx.createRadialGradient(cx - 26, cy - 28, 12, cx, cy, baseR + 30);
+        if (layer === 0) {
+          grad.addColorStop(0, `${palette[0]} 0.42)`);
+          grad.addColorStop(1, `${palette[1]} 0.06)`);
+        } else if (layer === 1) {
+          grad.addColorStop(0, `${palette[1]} 0.55)`);
+          grad.addColorStop(1, `${palette[0]} 0.14)`);
+        } else {
+          grad.addColorStop(0, palette[2]);
+          grad.addColorStop(0.5, `${palette[0]} 0.72)`);
+          grad.addColorStop(1, `${palette[1]} 0.22)`);
+        }
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      vOrbRaf = requestAnimationFrame(draw);
+    }
+    vOrbRaf = requestAnimationFrame(draw);
+  }
+
+  init();
+})();
