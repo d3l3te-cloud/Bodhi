@@ -265,6 +265,28 @@ def _detect_chat_file_format(question: str) -> Optional[str]:
     return None
 
 
+_QUIZ_INTENT_RE = re.compile(
+    r"\b("
+    r"quiz\s+(?:me|us)|"
+    r"test\s+(?:me|my\s+knowledge|us)|"
+    r"(?:make|create|generate|give|ask|start|build|prepare|run|do)\b.{0,28}\b(?:quiz|mcq|mcqs|multiple[\s-]choice|practice\s+questions?)|"
+    r"^\s*(?:quiz|mcq|mcqs)\s*$"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def _detect_chat_quiz_request(question: str) -> Optional[int]:
+    """Return requested question count (3..10) if user asks for an in-chat quiz, else None."""
+    q = (question or "").strip()
+    if not _QUIZ_INTENT_RE.search(q):
+        return None
+    m = re.search(r"\b(\d{1,2})\s*(?:-\s*)?(?:q|qs|question|questions|mcq|mcqs)\b", q, re.IGNORECASE)
+    if m:
+        return max(3, min(10, int(m.group(1))))
+    return 5
+
+
 def _extract_raw_html(raw: str) -> str:
     text = raw.strip()
     fence = re.search(r"```(?:html)?\s*([\s\S]*?)```", text, re.IGNORECASE)
@@ -444,6 +466,34 @@ async def chat_in_space(
         )
         update_space(space_id, space)
         return {"answer": answer, "language": effective_lang, "sources": used_names, "attachment": file_rec}
+
+    # Automatic In-Chat Quiz Mode!
+    quiz_count = _detect_chat_quiz_request(question)
+    if quiz_count is not None:
+        quiz_rec = await generate_space_quiz(
+            space_id=space_id,
+            language=effective_lang,
+            num_questions=quiz_count,
+            source_ids=[s["id"] for s in selected],
+            focus_prompt=question,
+        )
+        # Re-read space so newly cached quiz is preserved cleanly
+        space = get_space(space_id) or space
+        actual_n = len(quiz_rec.get("questions") or [])
+        answer = f"Let’s test your understanding! Here’s a **{actual_n}-question quiz** grounded in your sources. Pick an option on each card for instant feedback."
+        ts = int(time.time())
+        space.setdefault("chat_history", []).append({"role": "user", "content": question, "ts": ts})
+        space["chat_history"].append(
+            {
+                "role": "assistant",
+                "content": answer,
+                "sources": used_names,
+                "quiz": quiz_rec,
+                "ts": ts,
+            }
+        )
+        update_space(space_id, space)
+        return {"answer": answer, "language": effective_lang, "sources": used_names, "quiz": quiz_rec}
 
     messages: list[dict[str, str]] = [
         {
@@ -761,13 +811,16 @@ async def generate_space_quiz(
     language: str = "en-IN",
     num_questions: int = 5,
     source_ids: Optional[list[str]] = None,
+    focus_prompt: str = "",
 ) -> dict[str, Any]:
-    space, context, selected = _build_space_context(space_id, source_ids=source_ids, budget=18000)
+    focus = (focus_prompt or "").strip()
+    space, context, selected = _build_space_context(space_id, source_ids=source_ids, budget=18000, query=focus)
     lang_label = _lang_name(language)
     count = max(3, min(10, num_questions))
+    focus_block = f"\nFocus requested by learner: {focus}\n" if focus else ""
 
     prompt = (
-        f"Create a {count}-question multiple-choice quiz testing real conceptual understanding of these sources.\n"
+        f"Create a {count}-question multiple-choice quiz testing real conceptual understanding of these sources.{focus_block}\n"
         f"Write ALL text in {lang_label} ({language}) native script. Format any math formulas cleanly in LaTeX (`$...$`).\n"
         f'Return ONLY a valid JSON array:\n[{{"question":"...","options":["A","B","C","D"],"answer_index":0,"explanation":"Why this is right."}}]\n\n'
         f"{context}"

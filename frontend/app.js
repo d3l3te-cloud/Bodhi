@@ -326,6 +326,12 @@
 
     // Chat
     chatSendBtn.addEventListener("click", sendChat);
+    $("chatQuizBtn")?.addEventListener("click", () => {
+      if (!activeSpace) return;
+      if (!selectedSourceIds().length) { toast("Upload & select at least one PDF source first."); return; }
+      chatInput.value = "Quiz me with 5 questions on the key concepts from these sources.";
+      sendChat();
+    });
     chatInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); }
     });
@@ -725,6 +731,7 @@
           <div class="prompt-chips">
             <button class="p-chip" data-q="What are the 3 most important ideas across these sources?">Key ideas</button>
             <button class="p-chip" data-q="Explain this simply as if I am a beginner, with clear formulas if relevant.">Explain simply</button>
+            <button class="p-chip" data-q="Quiz me with 5 questions to test my understanding.">Quiz me</button>
             <button class="p-chip" data-q="Create a concise cheat sheet of key definitions, equations, and facts.">Cheat sheet</button>
           </div>
         </div>`;
@@ -736,11 +743,86 @@
 
     chatMessages.innerHTML = "";
     const frag = document.createDocumentFragment();
-    history.forEach((m) => frag.appendChild(createMessageNode(m.role, m.content, m.sources || [], false, m.attachment || null)));
+    history.forEach((m) => frag.appendChild(createMessageNode(m.role, m.content, m.sources || [], false, m.attachment || null, m.quiz || null)));
     chatMessages.appendChild(frag);
     typesetMath(chatMessages).then(() => {
       chatMessages.scrollTop = chatMessages.scrollHeight;
     });
+  }
+
+  function buildInlineQuizWidget(quizRec) {
+    const questions = quizRec?.questions || [];
+    const wrap = document.createElement("div");
+    wrap.className = "chat-quiz-wrap";
+    if (!questions.length) return wrap;
+
+    let score = 0;
+    let answered = 0;
+    const total = questions.length;
+
+    const head = document.createElement("div");
+    head.className = "chat-quiz-head";
+    const scorePill = document.createElement("span");
+    scorePill.className = "quiz-score";
+    scorePill.textContent = `Score: 0 / ${total}`;
+    const retryBtn = document.createElement("button");
+    retryBtn.className = "msg-action-btn";
+    retryBtn.textContent = "Retry";
+    head.appendChild(scorePill);
+    head.appendChild(retryBtn);
+    wrap.appendChild(head);
+
+    const cardsHost = document.createElement("div");
+    cardsHost.style.display = "flex";
+    cardsHost.style.flexDirection = "column";
+    cardsHost.style.gap = "10px";
+    wrap.appendChild(cardsHost);
+
+    const renderQuestions = () => {
+      score = 0;
+      answered = 0;
+      scorePill.textContent = `Score: 0 / ${total}`;
+      cardsHost.innerHTML = "";
+      questions.forEach((q, qi) => {
+        const card = document.createElement("div");
+        card.className = "chat-quiz-card";
+        card.innerHTML = `<div class="q-title md-content">${qi + 1}. ${renderRichMarkdown(q.question)}</div>`;
+        const opts = document.createElement("div");
+        opts.className = "q-opts";
+        const exp = document.createElement("div");
+        exp.className = "q-exp md-content hidden";
+        exp.innerHTML = renderRichMarkdown(q.explanation || "");
+
+        (q.options || []).forEach((optText, oi) => {
+          const btn = document.createElement("button");
+          btn.className = "q-opt";
+          btn.innerHTML = renderRichMarkdown(optText);
+          btn.addEventListener("click", () => {
+            opts.querySelectorAll(".q-opt").forEach((b, idx) => {
+              b.disabled = true;
+              if (idx === q.answer_index) b.classList.add("correct");
+            });
+            if (oi === q.answer_index) score++;
+            else btn.classList.add("wrong");
+            answered++;
+            scorePill.textContent =
+              answered === total
+                ? `Final Score: ${score} / ${total}`
+                : `Score: ${score} / ${total} (${answered}/${total})`;
+            if (q.explanation) exp.classList.remove("hidden");
+          });
+          opts.appendChild(btn);
+        });
+        card.appendChild(opts);
+        card.appendChild(exp);
+        cardsHost.appendChild(card);
+      });
+      typesetMath(cardsHost);
+    };
+
+    retryBtn.addEventListener("click", renderQuestions);
+    renderQuestions();
+    return wrap;
   }
 
   function openExportPreview(item) {
@@ -755,7 +837,7 @@
     textModal.classList.remove("hidden");
   }
 
-  function createMessageNode(role, text, sources = [], animate = false, attachment = null) {
+  function createMessageNode(role, text, sources = [], animate = false, attachment = null, quiz = null) {
     const row = document.createElement("div");
     row.className = `msg-row ${role}`;
 
@@ -796,6 +878,10 @@
         </div>`;
       card.querySelector("[data-prev]")?.addEventListener("click", () => openExportPreview(attachment));
       bubble.appendChild(card);
+    }
+
+    if (quiz && Array.isArray(quiz.questions) && quiz.questions.length) {
+      bubble.appendChild(buildInlineQuizWidget(quiz));
     }
 
     const footer = document.createElement("div");
@@ -923,7 +1009,14 @@
         toast(`Created ${data.attachment.format.toUpperCase()} file`);
       }
 
-      const msgNode = createMessageNode("assistant", data.answer, data.sources || [], true, data.attachment || null);
+      if (data.quiz && Array.isArray(data.quiz.questions)) {
+        activeSpace.artifacts = activeSpace.artifacts || {};
+        activeSpace.artifacts.quizzes = activeSpace.artifacts.quizzes || {};
+        activeSpace.artifacts.quizzes[data.quiz.language || outputLang.value] = data.quiz;
+        renderQuiz(data.quiz.questions);
+      }
+
+      const msgNode = createMessageNode("assistant", data.answer, data.sources || [], true, data.attachment || null, data.quiz || null);
       thinkRow.replaceWith(msgNode);
       await typesetMath(msgNode);
       chatMessages.scrollTop = chatMessages.scrollHeight;
