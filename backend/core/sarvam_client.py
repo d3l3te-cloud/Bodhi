@@ -400,7 +400,6 @@ async def translate_text(
 # ---------------------------------------------------------------------------
 def sanitize_v4_tags(text: str) -> str:
     """Keep ONLY the 12 supported English Bulbul v4 Pro tags; strip unsupported markup."""
-    # Remove HTML/SSML/Markdown bold/italic
     cleaned = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
     cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
 
@@ -422,6 +421,165 @@ def sanitize_v4_tags(text: str) -> str:
     cleaned = re.sub(r"\[([^\]]+)\]", _keep_bracket, cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned
+
+
+_SPOKEN_LATEX_WORDS: list[tuple[str, str]] = [
+    (r"\\hbar\b", " h bar "),
+    (r"\\psi\b", " psi "),
+    (r"\\Psi\b", " psi "),
+    (r"\\phi\b|\\varphi\b", " phi "),
+    (r"\\theta\b|\\Theta\b", " theta "),
+    (r"\\alpha\b", " alpha "),
+    (r"\\beta\b", " beta "),
+    (r"\\gamma\b|\\Gamma\b", " gamma "),
+    (r"\\delta\b|\\Delta\b", " delta "),
+    (r"\\epsilon\b|\\varepsilon\b", " epsilon "),
+    (r"\\lambda\b|\\Lambda\b", " lambda "),
+    (r"\\omega\b|\\Omega\b", " omega "),
+    (r"\\sigma\b|\\Sigma\b", " sigma "),
+    (r"\\mu\b", " mu "),
+    (r"\\rho\b", " rho "),
+    (r"\\pi\b", " pi "),
+    (r"\\sin\b", " sine "),
+    (r"\\cos\b", " cosine "),
+    (r"\\tan\b", " tan "),
+    (r"\\log\b", " log "),
+    (r"\\ln\b", " natural log "),
+    (r"\\exp\b", " exponential "),
+    (r"\\infty\b", " infinity "),
+    (r"\\partial\b", " partial "),
+    (r"\\nabla\b", " del "),
+    (r"\\int\b", " integral of "),
+    (r"\\sum\b", " sum of "),
+    (r"\\times\b", " times "),
+    (r"\\cdot\b", " dot "),
+    (r"\\div\b", " divided by "),
+    (r"\\pm\b", " plus or minus "),
+    (r"\\approx\b", " approximately "),
+    (r"\\equiv\b", " equivalent to "),
+    (r"\\propto\b", " proportional to "),
+    (r"\\leq\b|\\le\b", " less than or equal to "),
+    (r"\\geq\b|\\ge\b", " greater than or equal to "),
+    (r"\\neq\b|\\ne\b", " not equal to "),
+    (r"\\to\b|\\rightarrow\b", " goes to "),
+    (r"\\mid\b", " "),
+    (r"\\,|\\;|\\:|\\!|\\quad|\\qquad", " "),
+]
+
+
+def _speak_latex_expr(expr: str) -> str:
+    """Turn a LaTeX math expression into natural, speakable words (zero symbols/backslashes)."""
+    s = (expr or "").strip()
+    for _ in range(3):
+        s = re.sub(r"\\(?:text|mathrm|textrm|textbf|mathbf|mathit|operatorname)\{([^{}]*)\}", r" \1 ", s)
+        s = re.sub(r"\\hat\{([^{}]+)\}", r" \1 hat ", s)
+        s = re.sub(r"\\vec\{([^{}]+)\}", r" vector \1 ", s)
+        s = re.sub(r"\\dot\{([^{}]+)\}", r" \1 dot ", s)
+        s = re.sub(r"\\ddot\{([^{}]+)\}", r" \1 double dot ", s)
+        s = re.sub(r"\\sqrt\{([^{}]+)\}", r" square root of \1 ", s)
+        s = re.sub(r"\\frac\{([^{}]+)\}\{([^{}]+)\}", r" \1 by \2 ", s)
+    s = re.sub(r"\\left|\\right", "", s)
+    for pat, repl in _SPOKEN_LATEX_WORDS:
+        s = re.sub(pat, repl, s)
+    # Exponents: x^2 -> x squared, x^3 -> x cubed, x^n -> x power n
+    s = re.sub(r"\^\s*\{?\s*2\s*\}?", " squared ", s)
+    s = re.sub(r"\^\s*\{?\s*3\s*\}?", " cubed ", s)
+    s = re.sub(r"\^\s*\{([^}]+)\}", r" to the power \1 ", s)
+    s = re.sub(r"\^\s*([a-zA-Z0-9]+)", r" to the power \1 ", s)
+    # Subscripts: E_n -> E n
+    s = re.sub(r"_\{([^}]+)\}", r" \1 ", s)
+    s = s.replace("_", " ")
+    # Operators
+    s = s.replace("=", " equals ").replace("+", " plus ").replace("/", " by ")
+    s = s.replace("*", " ").replace("\\", " ").replace("$", " ").replace("{", " ").replace("}", " ")
+    s = s.replace("(", " ").replace(")", " ")
+    # Separate stuck symbol+digit gently (e.g. "2mL" ok, avoid giant garbage)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def clean_for_speech(text: str, keep_v4_tags: bool = False) -> str:
+    """Produce a pure, speakable script with zero MathJax/LaTeX, brackets, citations, or Markdown.
+
+    Prevents TTS from reading aloud `$`, `\\psi`, `\\sqrt`, `(Potential Box)`, `(Section 2)`, `1.`, URLs, etc.
+    """
+    if not text:
+        return ""
+
+    # 0. Optionally protect valid Bulbul v4 Pro tags before scrubbing angle/square brackets
+    tag_stash: list[str] = []
+    if keep_v4_tags:
+        def _stash_tag(m: re.Match) -> str:
+            idx = len(tag_stash)
+            tag_stash.append(m.group(0))
+            return f"@@V4TAG{idx}@@"
+
+        text = sanitize_v4_tags(text)
+        text = re.sub(r"</?(?:" + "|".join(PRO_EMOTION_TAGS) + r")>|\[(?:" + "|".join(PRO_SOUND_TAGS) + r")\]", _stash_tag, text)
+
+    s = text
+    # 1. Remove code fences completely (never read code aloud)
+    s = re.sub(r"```[\s\S]*?```", " ", s)
+    # 2. Convert display & inline LaTeX math into natural spoken phrases
+    s = re.sub(r"\$\$([\s\S]*?)\$\$", lambda m: f" {_speak_latex_expr(m.group(1))} ", s)
+    s = re.sub(r"\\\[([\s\S]*?)\\\]", lambda m: f" {_speak_latex_expr(m.group(1))} ", s)
+    s = re.sub(r"\\\(([\s\S]*?)\\\)", lambda m: f" {_speak_latex_expr(m.group(1))} ", s)
+    s = re.sub(r"\$([^$\n]+?)\$", lambda m: f" {_speak_latex_expr(m.group(1))} ", s)
+    # Also catch stray unwrapped LaTeX commands outside $...$
+    if "\\" in s:
+        s = _speak_latex_expr(s) if re.search(r"\\(?:psi|sqrt|frac|sin|cos|tan|pi|theta|hbar|hat|vec|text)\b", s) else s.replace("\\", " ")
+
+    # 3. Remove URLs & Markdown links (keep link label only)
+    s = re.sub(r"\[([^\]]+)\]\(https?://[^)]+\)", r"\1", s)
+    s = re.sub(r"https?://\S+", "", s)
+
+    # 4. Remove square-bracket notes/citations: [Source: ...], [1], etc.
+    s = re.sub(r"\[[^\]]*\]", " ", s)
+
+    # 5. Remove parenthetical glosses, citations, & duplicate English translations:
+    #    - (Section 2), (page 3), (p. 4), (see ...)
+    #    - Any pure-ASCII/English duplicate in brackets when speaking Indic text: `(Potential Box)`
+    #    - Even in English, drop redundant short meta-parentheticals
+    has_indic = bool(re.search(r"[\u0900-\u0DFF]", s))
+    def _clean_paren(m: re.Match) -> str:
+        inner = m.group(1).strip()
+        if not inner:
+            return " "
+        if re.search(r"\b(section|page|pg|source|fig|figure|eq|equation|ref|cite|see|e\.g\.|i\.e\.|approx)\b", inner, re.IGNORECASE):
+            return " "
+        if has_indic and re.fullmatch(r"[A-Za-z0-9\s.,:/\-+’'\"]+", inner):
+            return " "
+        # In pure English, drop very short formula/reference-style parentheticals & keep clean wording
+        if re.search(r"[=\\^_{}]", inner):
+            return " "
+        return f", {inner}, "
+
+    s = re.sub(r"\(([^()]{0,160})\)", _clean_paren, s)
+    # Remove any leftover stray brackets/braces
+    s = re.sub(r"[()[\]{}<>$`*_#]", " ", s)
+
+    # 6. Strip Markdown heading markers & numbered/bullet list prefixes (start of line OR after sentence punctuation)
+    clean_lines: list[str] = []
+    for ln in s.splitlines():
+        ln = re.sub(r"^\s*(?:#{1,6}\s+|[-*•]+\s+|\d+[.)]\s+)", "", ln).strip()
+        if ln:
+            clean_lines.append(ln)
+    s = " ".join(clean_lines)
+    s = re.sub(r"([।.!?])\s+\d+[.)]\s+", r"\1 ", s)
+
+    # 7. Tidy punctuation & whitespace
+    s = re.sub(r"\s+([,।.!?])", r"\1", s)
+    s = re.sub(r",\s*,+", ", ", s)
+    s = re.sub(r"\s*:\s*", ": ", s)
+    s = re.sub(r"\s+", " ", s).strip(" ,")
+
+    # 8. Restore protected Bulbul v4 Pro tags
+    if keep_v4_tags and tag_stash:
+        for idx, tag in enumerate(tag_stash):
+            s = s.replace(f"@@V4TAG{idx}@@", tag)
+        s = re.sub(r"\s+", " ", s).strip()
+
+    return s
 
 
 def chunk_for_bulbul_v4(text: str, max_chars: int = 480) -> list[str]:

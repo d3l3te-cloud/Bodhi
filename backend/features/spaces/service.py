@@ -11,6 +11,7 @@ from typing import Any, Optional
 from backend.core.config import LANGUAGES
 from backend.core.sarvam_client import (
     chat_105b,
+    clean_for_speech,
     extract_json_object,
     parse_pdf,
     sanitize_v4_tags,
@@ -663,14 +664,14 @@ async def generate_space_audio(
                 raw_turns = []
 
             for i, item in enumerate(raw_turns):
-                txt = str(item.get("text", "")).strip()
+                txt = clean_for_speech(str(item.get("text", "")), keep_v4_tags=False)
                 if not txt:
                     continue
                 role = "host_a" if str(item.get("role", "")).lower() == "host_a" or (not item.get("role") and i % 2 == 0) else "host_b"
                 name = str(item.get("name") or ("Ananya" if role == "host_a" else "Kabir")).strip()
                 turns.append({"role": role, "name": name, "text": txt})
         except Exception:
-            turns = [{"role": "host_a", "name": "Ananya", "text": raw[:1800]}]
+            turns = [{"role": "host_a", "name": "Ananya", "text": clean_for_speech(raw[:1800], keep_v4_tags=False)}]
 
         segments = [{"role": t["role"], "speaker_label": t["name"], "text": t["text"]} for t in turns]
         hosts = ["Ananya", "Kabir"]
@@ -715,8 +716,8 @@ async def generate_space_audio(
         except Exception:
             script_text = raw.strip()
 
-        cleaned = sanitize_v4_tags(script_text or raw)
-        turns = [{"role": "narration", "name": "Bodhi", "text": re.sub(r"<[^>]+>|\[[^\]]+\]", "", cleaned).strip()}]
+        cleaned = clean_for_speech(script_text or raw, keep_v4_tags=True)
+        turns = [{"role": "narration", "name": "Bodhi", "text": clean_for_speech(cleaned, keep_v4_tags=False)}]
         segments = [{"role": "narration", "speaker_label": "Bodhi", "text": cleaned}]
         hosts = ["Bodhi"]
         script_display = cleaned
@@ -1136,25 +1137,28 @@ async def voice_turn_in_space(
                 f"You are Bodhi (बोधि) in LIVE VOICE MODE inside the Space \"{space['name']}\".\n"
                 f"You are fully multilingual across English and all Indian languages (Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, etc.).\n"
                 f"Speak aloud to the learner in {lang_label} ({reply_lang}) using its native script.\n\n"
-                f"STRICT VOICE RULES:\n"
-                f"- NEVER refuse to translate or switch languages — if the learner asks you to summarize and translate into any language (like Bengali, Hindi, Tamil, etc.), do it immediately in that language's native script!\n"
+                f"STRICT VOICE SCRIPT RULES (OUTPUT ONLY PURE SPOKEN SPEECH):\n"
+                f"- NEVER refuse to translate or switch languages — if the learner asks you to explain/translate into any language, do it immediately in that language's native script!\n"
                 f"- Ground EVERY answer in the PDF excerpts below. Be specific and accurate.\n"
-                f"- Keep replies crisp and conversational: 2 to 4 short spoken sentences (~35-80 words) unless asked to go deeper.\n"
-                f"- NO markdown, NO asterisks, NO bullet lists, NO headings, NO raw LaTeX symbols.\n"
-                f"- Speak formulas and numbers naturally (e.g. say 'r squared' or 'theta', not 'r^2').\n"
-                f"- If a detail isn't in the document, say so politely in one short sentence.\n\n"
+                f"- Write 2 to 4 crisp, natural spoken sentences (~35-75 words).\n"
+                f"- Output ONLY the exact words a human voice should speak aloud.\n"
+                f"- ABSOLUTELY NO LaTeX (`$`, `\\psi`, `\\sqrt`, `\\pi`, `\\hbar`, `^`, `_`), NO Markdown (`**`, `#`, `1.`, `-`), NO parenthetical translations or glosses like `(Potential Box)`, NO section/page citations like `(Section 2)`, and NO brackets `()[]{{}}`.\n"
+                f"- Speak math formulas naturally in plain words (e.g. say 'psi of x equals square root of two by L times sine of k x' or 'energy equals n squared pi squared h bar squared by two m L squared').\n\n"
                 f"--- SOURCE EXCERPTS ---\n{context}"
             ),
         }
     ]
+    # Sanitize prior chat history so the LLM does NOT imitate LaTeX/Markdown from text chat!
     for msg in history:
         if msg.get("role") in {"user", "assistant"}:
-            messages.append({"role": msg["role"], "content": msg["content"][:900]})
+            clean_hist = clean_for_speech(str(msg.get("content", "")), keep_v4_tags=False)[:700]
+            if clean_hist:
+                messages.append({"role": msg["role"], "content": clean_hist})
     messages.append({"role": "user", "content": transcript})
 
     # reasoning_effort="none" = ultra-fast voice latency!
     spoken_answer = await chat_105b(messages, temperature=0.35, max_tokens=700, reasoning_effort="none")
-    clean_spoken = re.sub(r"[*_`#]+", "", spoken_answer).strip()
+    clean_spoken = clean_for_speech(spoken_answer, keep_v4_tags=False)
 
     # 3. Synthesize fast natural reply in chosen voice persona (or auto-matched native voice)
     speaker_override = None if (not speaker or speaker == "auto") else speaker

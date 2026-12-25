@@ -221,6 +221,11 @@
       if (brandLogoImg) {
         brandLogoImg.src = isLight ? "/brand/bodhi-logo-full-light.svg" : "/brand/bodhi-logo-full.svg";
       }
+    if (isLight) {
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#faf7f2");
+      } else {
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0a0a0d");
+      }
       try { localStorage.setItem("bodhi_theme", isLight ? "light" : "dark"); } catch (_) {}
     };
     const savedTheme = (() => { try { return localStorage.getItem("bodhi_theme"); } catch (_) { return null; } })();
@@ -230,9 +235,36 @@
       applyTheme(next);
     });
 
-    // Toggle sources rail for full-width reading
+    // Toggle sources rail (desktop collapse / mobile-tablet slide-out drawer)
+    const isNarrow = () => window.matchMedia("(max-width: 960px)").matches;
+    const setDrawerOpen = (open) => {
+      spaceStudio.classList.toggle("drawer-open", open);
+      $("railBackdrop")?.classList.toggle("hidden", !open);
+      railToggleBtn.setAttribute("aria-expanded", String(open));
+    };
     railToggleBtn.addEventListener("click", () => {
-      spaceStudio.classList.toggle("rail-collapsed");
+      if (isNarrow()) {
+        setDrawerOpen(!spaceStudio.classList.contains("drawer-open"));
+      } else {
+        const collapsed = spaceStudio.classList.toggle("rail-collapsed");
+        railToggleBtn.setAttribute("aria-expanded", String(!collapsed));
+      }
+    });
+    $("railCloseBtn")?.addEventListener("click", () => setDrawerOpen(false));
+    $("railBackdrop")?.addEventListener("click", () => setDrawerOpen(false));
+    window.addEventListener("resize", () => {
+      if (!isNarrow()) setDrawerOpen(false);
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (spaceStudio.classList.contains("drawer-open")) setDrawerOpen(false);
+      if (!textModal.classList.contains("hidden")) {
+        viewerPdfFrame.src = "about:blank";
+        textModal.classList.add("hidden");
+      }
+      if (!createSpaceModal.classList.contains("hidden")) createSpaceModal.classList.add("hidden");
+      if (!confirmModal.classList.contains("hidden")) confirmModal.classList.add("hidden");
+      if (!authModal.classList.contains("hidden")) authModal.classList.add("hidden");
     });
 
     // Mode nav (Landing Home, Spaces, Tutor)

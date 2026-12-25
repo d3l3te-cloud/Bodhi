@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Bodhi · बोधि — Spaces</title>
   <link rel="icon" type="image/svg+xml" href="/brand/bodhi-logo-short.svg" />
   <!-- Indian-origin typography (Indian Type Foundry: Poppins & Hind + Tiro Devanagari Hindi) -->
@@ -37,8 +39,9 @@
   <header class="topbar">
     <div class="topbar-left">
     <div class="brand-slot">
-      <button class="brand-btn" id="homeLogoBtn" title="Back to Home">
-        <img src="/brand/bodhi-logo-full.svg" alt="Bodhi बोधि" class="brand-logo" id="brandLogoImg" />
+      <button class="brand-btn" id="homeLogoBtn" title="Back to Home" aria-label="Bodhi Home">
+        <img src="/brand/bodhi-logo-full.svg" alt="Bodhi बोधि" class="brand-logo brand-logo-full" id="brandLogoImg" />
+        <img src="/brand/bodhi-logo-short.svg" alt="Bodhi" class="brand-logo-short" />
       </button>
     </div>
       <div class="active-space-crumb hidden" id="spaceCrumb">
@@ -155,14 +158,19 @@
 
     <!-- VIEW 1B: INSIDE A SPACE -->
     <div class="studio-grid hidden" id="spaceStudio">
+      <!-- Mobile/Tablet Drawer Backdrop -->
+      <div class="rail-backdrop hidden" id="railBackdrop" aria-hidden="true"></div>
       <!-- Left Rail: Sources inside this Space -->
-      <aside class="sources-rail">
+      <aside class="sources-rail" id="sourcesRail" aria-label="Space PDF sources">
         <div class="rail-header">
           <div>
             <h2>Sources</h2>
             <p class="muted-xs" id="selectedCountLabel">0 selected</p>
           </div>
-          <span class="count-pill" id="sourceCount">0</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="count-pill" id="sourceCount">0</span>
+            <button class="rail-close-btn" id="railCloseBtn" aria-label="Close sources panel">×</button>
+          </div>
         </div>
 
         <div class="doc-lang-row">
@@ -206,7 +214,7 @@
         <div class="ws-toolbar">
           <div class="ws-doc">
             <div class="ws-doc-row">
-              <button class="rail-toggle-btn" id="railToggleBtn" title="Toggle sources panel">◧</button>
+              <button class="rail-toggle-btn" id="railToggleBtn" title="Toggle sources panel" aria-label="Toggle sources panel" aria-expanded="true">◧</button>
               <span class="ws-doc-name" id="activeSpaceName">Space</span>
             </div>
             <span class="ws-doc-meta" id="activeSpaceDesc">Multi-source learning studio</span>
