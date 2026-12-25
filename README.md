@@ -54,7 +54,7 @@ Bodhi is organized around two flagship modes from the landing page:
 | Audio Studio — Conversation Podcast | **`bulbul:v4-flash`** | Fast two-host dialogue (*Ananya & Kabir*) with stitched WAV & pauses (fallback `v2`) |
 | Live Voice Mode — Speech-to-Text | **`saaras:v4`** | `mode="codemix"`, auto-detect across 22 Indic languages + English, 16 kHz mono WAV (fallback `saaras:v3` → `saarika:v2.5`) |
 | Live Voice Mode — Spoken Reply | **`bulbul:v4-flash`** | Ultra-fast natural replies with 17 selectable voice personas (`VOICE_PRESETS`) |
-| Translation Helper (available for Tutor / Chat) | **`mayura:v1`** & **`sarvam-translate:v1`** | Implemented in `translate_text()` inside `sarvam_client.py` (not currently called by Spaces UI routes, which use `sarvam-105b` contextual translation) |
+| One-click `Translate` (Chat & Summary) | **`mayura:v1`** | `mode="modern-colloquial"` via `/api/spaces/{id}/translate` — preserves Markdown structure & URLs (fallback `sarvam-translate:v1`) |
 
 See **[ARCHITECTURE.md](ARCHITECTURE.md)** for exact endpoint paths, parameters, and fallback chains.
 

@@ -7,6 +7,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from backend.core.sarvam_client import translate_text
 from backend.core.storage import (
     create_space,
     delete_source_from_space,
@@ -84,6 +85,13 @@ class FlashcardsReq(BaseModel):
     num_cards: int = Field(default=8, ge=4, le=20)
     focus_prompt: str = Field(default="", max_length=600)
     source_ids: Optional[list[str]] = None
+
+
+class TranslateReq(BaseModel):
+    text: str = Field(min_length=1, max_length=12000)
+    target_language: str = "hi-IN"
+    source_language: str = "auto"
+    style: Literal["colloquial", "formal"] = "colloquial"
 
 
 class ExportReq(BaseModel):
@@ -380,6 +388,26 @@ async def api_delete_export(space_id: str, record_id: str):
     if not delete_space_export(space_id, record_id):
         raise HTTPException(status_code=404, detail="Export not found.")
     return {"ok": True}
+
+
+@router.post("/{space_id}/translate")
+async def api_translate_in_space(space_id: str, req: TranslateReq):
+    if not get_space(space_id):
+        raise HTTPException(status_code=404, detail="Space not found.")
+    try:
+        translated, model_used = await translate_text(
+            req.text,
+            target_language_code=req.target_language,
+            source_language_code=req.source_language,
+            style=req.style,
+        )
+        return {
+            "translated_text": translated,
+            "target_language": req.target_language,
+            "model": model_used,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @router.post("/{space_id}/voice-turn")

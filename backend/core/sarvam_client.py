@@ -319,10 +319,11 @@ async def translate_text(
     text: str,
     target_language_code: str,
     source_language_code: str = "auto",
-    style: str = "formal",
+    style: str = "colloquial",
 ) -> tuple[str, str]:
-    """Translate using sarvam-translate:v1 (formal/long-form) or mayura:v1 (colloquial/code-mixed).
+    """Translate using mayura:v1 (modern-colloquial/code-mixed) or sarvam-translate:v1 (formal).
 
+    Preserves paragraph/line structure, Markdown headings, and URLs cleanly.
     Returns (translated_text, model_used).
     """
     if not text.strip():
@@ -337,31 +338,61 @@ async def translate_text(
     limit = 900 if use_mayura else 1850
     mode = "modern-colloquial" if use_mayura else "formal"
 
-    chunks = _split_text_chunks(text, max_chars=limit)
-    translated_parts: list[str] = []
+    # Translate line-by-line within paragraphs to preserve Markdown bullets, headings & spacing
+    lines = text.splitlines()
+    out_lines: list[str] = []
+    used_model = model
 
     async with httpx.AsyncClient(timeout=45.0) as client:
-        for chunk in chunks:
-            payload: dict[str, Any] = {
-                "input": chunk,
-                "source_language_code": source_language_code,
-                "target_language_code": target_language_code,
-                "model": model,
-                "mode": mode,
-            }
-            resp = await client.post(f"{SARVAM_API_ROOT}/translate", headers=_auth_headers(), json=payload)
-            if resp.status_code >= 400 and model == "mayura:v1":
-                payload["model"] = "sarvam-translate:v1"
-                payload["mode"] = "formal"
-                resp = await client.post(f"{SARVAM_API_ROOT}/translate", headers=_auth_headers(), json=payload)
-                model = "sarvam-translate:v1"
-            if resp.status_code >= 400:
-                logger.warning("Translate API error (%s): %s", resp.status_code, resp.text[:200])
-                translated_parts.append(chunk)
-            else:
-                translated_parts.append(resp.json().get("translated_text", chunk))
+        for raw_line in lines:
+            stripped = raw_line.strip()
+            if not stripped or re.fullmatch(r"[-|:\s]+", stripped) or stripped.startswith("$$"):
+                out_lines.append(raw_line)
+                continue
 
-    return " ".join(translated_parts).strip(), model
+            # Preserve leading Markdown prefix (e.g., "### ", "- ", "* ", "1. ")
+            prefix_m = re.match(r"^(\s*(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+|>\s+))", raw_line)
+            prefix = prefix_m.group(1) if prefix_m else ""
+            body = raw_line[len(prefix):]
+            if not body.strip():
+                out_lines.append(raw_line)
+                continue
+
+            # Protect URLs from being altered by translation
+            url_tokens: list[str] = []
+            def _stash_url(m: re.Match) -> str:
+                url_tokens.append(m.group(0))
+                return f"__URL{len(url_tokens)-1}__"
+            safe_body = re.sub(r"https?://\S+", _stash_url, body)
+
+            chunks = _split_text_chunks(safe_body, max_chars=limit)
+            translated_parts: list[str] = []
+            for chunk in chunks:
+                payload: dict[str, Any] = {
+                    "input": chunk,
+                    "source_language_code": source_language_code,
+                    "target_language_code": target_language_code,
+                    "model": used_model,
+                    "mode": "modern-colloquial" if used_model == "mayura:v1" else "formal",
+                }
+                resp = await client.post(f"{SARVAM_API_ROOT}/translate", headers=_auth_headers(), json=payload)
+                if resp.status_code >= 400 and used_model == "mayura:v1":
+                    payload["model"] = "sarvam-translate:v1"
+                    payload["mode"] = "formal"
+                    resp = await client.post(f"{SARVAM_API_ROOT}/translate", headers=_auth_headers(), json=payload)
+                    used_model = "sarvam-translate:v1"
+                if resp.status_code >= 400:
+                    logger.warning("Translate API error (%s): %s", resp.status_code, resp.text[:200])
+                    translated_parts.append(chunk)
+                else:
+                    translated_parts.append(resp.json().get("translated_text", chunk))
+
+            merged = " ".join(translated_parts).strip()
+            for ui, orig_url in enumerate(url_tokens):
+                merged = merged.replace(f"__URL{ui}__", orig_url)
+            out_lines.append(f"{prefix}{merged}")
+
+    return "\n".join(out_lines), used_model
 
 
 # ---------------------------------------------------------------------------

@@ -49,7 +49,7 @@ frontend/
 | Audio Studio — **Conversation** (2-host podcast) | **`bulbul:v4-flash`** | `POST /text-to-speech` | Script by `sarvam-105b`; distinct voices (*Ananya & Kabir*) with `300ms` pauses. Fallback: `bulbul:v2` | **Active** |
 | Live Voice Mode — **STT** | **`saaras:v4`** | `POST /speech-to-text` (`mode="codemix"`, `language_code="unknown"`) | Browser encodes **16 kHz mono PCM WAV**; auto-detects 22 Indic languages + English. Fallback: `saaras:v3` → `saarika:v2.5` | **Active** |
 | Live Voice Mode — **Reply & TTS** | **`sarvam-105b`** + **`bulbul:v4-flash`** | `/v2/chat/completions` (`reasoning_effort="none"`) + `/text-to-speech` | Single `/api/spaces/{id}/voice-turn` round-trip; 17 selectable voices (`VOICE_PRESETS`). Fallback: `bulbul:v2` | **Active** |
-| Formal / Colloquial MT Helper | **`mayura:v1`** & **`sarvam-translate:v1`** | `POST /translate` (`translate_text()` in `sarvam_client.py`) | Auto-chunks `<=900` / `<=1850` chars; `mayura:v1` falls back to `sarvam-translate:v1` | **Ready (helper)** |
+| One-click `Translate` (Chat & Summary) | **`mayura:v1`** | `POST /translate` (`mode="modern-colloquial"`) via `POST /api/spaces/{id}/translate` | Preserves Markdown lines/bullets & URLs; falls back to `sarvam-translate:v1` (`formal`) if needed | **Active** |
 
 ---
 

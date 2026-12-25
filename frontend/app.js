@@ -786,12 +786,66 @@
       pill.textContent = name;
       cites.appendChild(pill);
     });
+    const actionGroup = document.createElement("div");
+    actionGroup.style.display = "flex";
+    actionGroup.style.gap = "4px";
+
+    const translateBtn = document.createElement("button");
+    translateBtn.className = "msg-action-btn";
+    translateBtn.textContent = "Translate";
+    let showingOriginal = true;
+    let translatedCache = {};
+    translateBtn.onclick = async () => {
+      const targetLang = outputLang.value;
+      if (!showingOriginal) {
+        body.innerHTML = renderRichMarkdown(text);
+        typesetMath(body);
+        translateBtn.textContent = "Translate";
+        showingOriginal = true;
+        return;
+      }
+      if (translatedCache[targetLang]) {
+        body.innerHTML = renderRichMarkdown(translatedCache[targetLang]);
+        typesetMath(body);
+        translateBtn.textContent = "Original";
+        showingOriginal = false;
+        return;
+      }
+      translateBtn.disabled = true;
+      translateBtn.textContent = "Translating…";
+      try {
+        const resp = await fetch(`/api/spaces/${activeSpace.id}/translate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, target_language: targetLang, source_language: "auto", style: "colloquial" }),
+        });
+        if (!resp.ok) throw new Error("Translation failed");
+        const data = await resp.json();
+        translatedCache[targetLang] = data.translated_text;
+        body.innerHTML = renderRichMarkdown(data.translated_text);
+        typesetMath(body);
+        translateBtn.textContent = "Original";
+        showingOriginal = false;
+      } catch (_) {
+        translateBtn.textContent = "Translate";
+        toast("Could not translate right now.");
+      } finally {
+        translateBtn.disabled = false;
+      }
+    };
+
     const copyBtn = document.createElement("button");
     copyBtn.className = "msg-action-btn";
     copyBtn.textContent = "Copy";
-    copyBtn.onclick = () => { navigator.clipboard.writeText(text); toast("Answer copied"); };
+    copyBtn.onclick = () => {
+      const activeText = (!showingOriginal && translatedCache[outputLang.value]) ? translatedCache[outputLang.value] : text;
+      navigator.clipboard.writeText(activeText);
+      toast("Answer copied");
+    };
+    actionGroup.appendChild(translateBtn);
+    actionGroup.appendChild(copyBtn);
     footer.appendChild(cites);
-    footer.appendChild(copyBtn);
+    footer.appendChild(actionGroup);
     bubble.appendChild(footer);
 
     row.appendChild(avatar);
@@ -874,7 +928,8 @@
           <span class="tag-pill amber">${escapeHtml(rec.length)}</span>
           <span class="tag-pill">${escapeHtml(LANG_LABELS[rec.language] || rec.language)}</span>
           ${rec.translated ? `<span class="tag-pill teal">Translated</span>` : ""}
-          <button class="ghost-btn" id="copySumBtn" style="margin-left:auto;">Copy</button>
+          <button class="ghost-btn" id="translateSumBtn" style="margin-left:auto;">Translate</button>
+          <button class="ghost-btn" id="copySumBtn">Copy</button>
         </div>
         <div class="md-content" id="summaryRich"></div>
       </div>`;
@@ -882,8 +937,42 @@
     rich.innerHTML = renderRichMarkdown(rec.summary);
     applyBlockReveal(rich);
     typesetMath(rich);
+    let currentSumText = rec.summary;
+    let sumShowingOrig = true;
+    $("translateSumBtn")?.addEventListener("click", async () => {
+      const btn = $("translateSumBtn");
+      if (!sumShowingOrig) {
+        currentSumText = rec.summary;
+        rich.innerHTML = renderRichMarkdown(rec.summary);
+        typesetMath(rich);
+        btn.textContent = "Translate";
+        sumShowingOrig = true;
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Translating…";
+      try {
+        const resp = await fetch(`/api/spaces/${activeSpace.id}/translate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: rec.summary, target_language: outputLang.value, source_language: "auto", style: "colloquial" }),
+        });
+        if (!resp.ok) throw new Error("Translation failed");
+        const data = await resp.json();
+        currentSumText = data.translated_text;
+        rich.innerHTML = renderRichMarkdown(currentSumText);
+        typesetMath(rich);
+        btn.textContent = "Original";
+        sumShowingOrig = false;
+      } catch (_) {
+        btn.textContent = "Translate";
+        toast("Could not translate summary.");
+      } finally {
+        btn.disabled = false;
+      }
+    });
     $("copySumBtn")?.addEventListener("click", () => {
-      navigator.clipboard.writeText(rec.summary);
+      navigator.clipboard.writeText(currentSumText);
       toast("Summary copied");
     });
   }
