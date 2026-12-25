@@ -208,6 +208,28 @@
     bindSegGroup("quizCountGroup", (v) => (quizCount = parseInt(v, 10) || 5));
     bindSegGroup("exportFormatGroup", (v) => (exportFormat = v));
 
+    // Dark / Light Theme toggle (persisted in localStorage)
+    const themeToggleBtn = $("themeToggleBtn");
+    const themeIconSun = $("themeIconSun");
+    const themeIconMoon = $("themeIconMoon");
+    const brandLogoImg = $("brandLogoImg");
+    const applyTheme = (mode) => {
+      const isLight = mode === "light";
+      document.documentElement.setAttribute("data-theme", isLight ? "light" : "dark");
+      themeIconSun?.classList.toggle("hidden", isLight);
+      themeIconMoon?.classList.toggle("hidden", !isLight);
+      if (brandLogoImg) {
+        brandLogoImg.src = isLight ? "/brand/bodhi-logo-full-light.svg" : "/brand/bodhi-logo-full.svg";
+      }
+      try { localStorage.setItem("bodhi_theme", isLight ? "light" : "dark"); } catch (_) {}
+    };
+    const savedTheme = (() => { try { return localStorage.getItem("bodhi_theme"); } catch (_) { return null; } })();
+    applyTheme(savedTheme || "dark");
+    themeToggleBtn?.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+      applyTheme(next);
+    });
+
     // Toggle sources rail for full-width reading
     railToggleBtn.addEventListener("click", () => {
       spaceStudio.classList.toggle("rail-collapsed");

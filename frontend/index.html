@@ -36,9 +36,11 @@
   <!-- Global Top Navigation -->
   <header class="topbar">
     <div class="topbar-left">
-      <button class="brand-btn" id="homeLogoBtn" title="Back to Spaces">
-        <img src="/brand/bodhi-logo-full.svg" alt="Bodhi बोधि" class="brand-logo" />
+    <div class="brand-slot">
+      <button class="brand-btn" id="homeLogoBtn" title="Back to Home">
+        <img src="/brand/bodhi-logo-full.svg" alt="Bodhi बोधि" class="brand-logo" id="brandLogoImg" />
       </button>
+    </div>
       <div class="active-space-crumb hidden" id="spaceCrumb">
         <span class="crumb-sep">/</span>
         <button class="crumb-back" id="backToSpacesBtn">← Spaces</button>
@@ -54,6 +56,15 @@
     </nav>
 
     <div class="topbar-right">
+      <button class="theme-toggle" id="themeToggleBtn" title="Switch light / dark mode" aria-label="Toggle theme">
+        <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+        <svg id="themeIconMoon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+      </button>
       <span class="api-pill" id="apiStatusPill">
         <span class="dot"></span>
         <span id="apiStatusText">Offline</span>
@@ -202,8 +213,8 @@
           </div>
           <div class="ws-controls">
             <label class="lang-control">
-              <span class="muted-xs">Output</span>
-              <select id="outputLang" aria-label="Output language">
+              <span class="muted-xs">Language</span>
+              <select id="outputLang" aria-label="Language">
                 <option value="en-IN">English</option>
                 <option value="hi-IN">हिन्दी (Hindi)</option>
                 <option value="bn-IN">বাংলা (Bengali)</option>
