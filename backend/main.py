@@ -21,11 +21,14 @@ from backend.core.config import (
     get_sarvam_llm_model,
     is_sarvam_configured,
 )
+from backend.core.supabase_client import is_supabase_configured
 from backend.features.chat.router import router as chat_router
+from backend.features.griha.router import router as griha_router
 from backend.features.interactive.router import router as interactive_router
+from backend.features.kaushal.router import router as kaushal_router
 from backend.features.spaces.router import router as spaces_router
 
-app = FastAPI(title="Bodhi (बोधि)", version="1.1.0")
+app = FastAPI(title="Bodhi (बोधि)", version="1.2.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,6 +39,8 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(spaces_router)
+app.include_router(kaushal_router)
+app.include_router(griha_router)
 app.include_router(interactive_router)
 app.include_router(chat_router)
 
@@ -46,6 +51,7 @@ async def api_status():
         "app": "Bodhi",
         "app_devanagari": "बोधि",
         "sarvam_configured": is_sarvam_configured(),
+        "supabase_configured": is_supabase_configured(),
         "llm_model": get_sarvam_llm_model(),
         "models": {
             "vision": "sarvam-doc-ai (akshar)",
@@ -59,6 +65,8 @@ async def api_status():
         "voices": VOICE_PRESETS,
         "features": {
             "spaces": True,
+            "kaushal": True,
+            "griha": True,
             "interactive": False,
             "chat": False,
         },

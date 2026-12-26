@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0a0d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Bodhi · बोधि — Spaces</title>
+  <title>Bodhi · बोधि</title>
   <link rel="icon" type="image/svg+xml" href="/brand/bodhi-logo-short.svg" />
   <!-- Indian-origin typography (Indian Type Foundry: Poppins & Hind + Tiro Devanagari Hindi) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -46,16 +46,17 @@
     </div>
       <div class="active-space-crumb hidden" id="spaceCrumb">
         <span class="crumb-sep">/</span>
-        <button class="crumb-back" id="backToSpacesBtn">← Spaces</button>
+        <button class="crumb-back" id="backToSpacesBtn">← Pariksha</button>
         <span class="crumb-dot" id="crumbDot"></span>
         <button class="crumb-title" id="crumbTitle" title="Click to rename Space">Untitled Space</button>
         <input type="text" class="crumb-rename-input hidden" id="crumbRenameInput" maxlength="80" aria-label="Rename Space" />
       </div>
     </div>
 
-    <nav class="mode-nav" aria-label="Workspace modes">
-      <button class="mode-tab" data-mode="spaces">Spaces</button>
-      <button class="mode-tab" data-mode="tutor">Tutor <span class="badge-soon">Soon</span></button>
+    <nav class="mode-nav" aria-label="Learning sections">
+      <button class="mode-tab" data-mode="kaushal">Kaushal</button>
+      <button class="mode-tab" data-mode="griha">Griha</button>
+      <button class="mode-tab" data-mode="spaces">Pariksha</button>
     </nav>
 
     <div class="topbar-right">
@@ -94,7 +95,48 @@
         <p class="landing-tagline">Don’t just ask. <span>Understand it.</span></p>
 
         <div class="portal-grid">
-          <button class="portal-card portal-spaces" id="enterSpacesBtn">
+          <button class="portal-card portal-kaushal" id="enterKaushalBtn">
+            <div class="portal-icon teal-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="16 18 22 12 16 6"/>
+                <polyline points="8 6 2 12 8 18"/>
+              </svg>
+            </div>
+            <div class="portal-body">
+              <div class="portal-head">
+                <div>
+                  <h2>Kaushal</h2>
+                  <span class="portal-native">कौशल · Technology &amp; Skills</span>
+                </div>
+                <span class="portal-pill live">Live</span>
+              </div>
+              <p>Pick a tech stack, learn through structured modules and practice tasks, pass <strong>70% quizzes</strong>, and earn a basics certificate.</p>
+            </div>
+            <span class="portal-cta muted-cta">Open Kaushal →</span>
+          </button>
+
+          <button class="portal-card portal-griha" id="enterGrihaBtn">
+            <div class="portal-icon sage-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 10.5 12 3l9 7.5"/>
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/>
+                <path d="M9.5 21v-6a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6"/>
+              </svg>
+            </div>
+            <div class="portal-body">
+              <div class="portal-head">
+                <div>
+                  <h2>Griha</h2>
+                  <span class="portal-native">गृह · Home &amp; Everyday Living</span>
+                </div>
+                <span class="portal-pill live">Live</span>
+              </div>
+              <p>Learn recipes or safe, low-risk household fixes with a <strong>mandatory safety check</strong>, warnings, timers, and step-by-step guides.</p>
+            </div>
+            <span class="portal-cta sage-cta">Open Griha →</span>
+          </button>
+
+          <button class="portal-card portal-spaces" id="enterParikshaBtn">
             <div class="portal-icon amber-icon">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
@@ -103,30 +145,15 @@
             </div>
             <div class="portal-body">
               <div class="portal-head">
-                <h2>Spaces</h2>
+                <div>
+                  <h2>Pariksha</h2>
+                  <span class="portal-native">परीक्षा · Examination Studio</span>
+                </div>
                 <span class="portal-pill live">Live</span>
               </div>
-              <p>Upload PDFs, ask anything in text or <strong>Live Voice</strong>, generate podcasts, summaries, flashcards, quizzes & downloadable files.</p>
+              <p>Upload books &amp; PDFs, chat in text or <strong>Live Voice</strong>, generate podcasts, summaries, flashcards, quizzes &amp; downloadable files.</p>
             </div>
-            <span class="portal-cta">Open Spaces →</span>
-          </button>
-
-          <button class="portal-card portal-tutor" id="enterTutorBtn">
-            <div class="portal-icon teal-icon">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <line x1="12" y1="19" x2="12" y2="22"/>
-              </svg>
-            </div>
-            <div class="portal-body">
-              <div class="portal-head">
-                <h2>Tutor</h2>
-                <span class="portal-pill soon">Soon</span>
-              </div>
-              <p>Interactive voice-first teacher that breaks down any concept with smooth, real-time visual explanations synced to speech.</p>
-            </div>
-            <span class="portal-cta muted-cta">Explore Tutor →</span>
+            <span class="portal-cta">Open Pariksha →</span>
           </button>
         </div>
       </div>
@@ -141,8 +168,8 @@
         <div class="hub-hero">
           <img src="/brand/bodhi-logo-short.svg" alt="Bodhi" class="hub-mark" />
           <div>
-            <h1><span class="deva-accent">बोधि</span> Spaces</h1>
-            <p class="hub-sub">Pick up where you left off, or start a new Space for your PDFs, summaries, podcasts, infographics, and quizzes.</p>
+            <h1><span class="deva-accent">परीक्षा</span> Pariksha</h1>
+            <p class="hub-sub">Your Examination Studio — powered by all existing Bodhi Spaces features: PDFs, chat, Live Voice, summaries, podcasts, flashcards, quizzes &amp; exports.</p>
           </div>
           <button class="btn-amber hub-new-btn" id="hubNewSpaceBtn">+ New Space</button>
         </div>
@@ -391,14 +418,123 @@
     </div>
   </section>
 
-  <!-- FEATURE 2: TUTOR (Interactive Mode Slot) -->
-  <section id="view-tutor" class="mode-view">
-    <div class="slot-card">
-      <img src="/brand/bodhi-logo-short.svg" alt="Bodhi" class="slot-mark" />
-      <span class="mc-tag">Coming Soon</span>
-      <h2>Bodhi Tutor</h2>
-      <p>Your personal voice-first teacher — explaining any topic in short, visual, interactive lessons synced smoothly with speech.</p>
-      <button class="ghost-btn" id="tutorBackBtn" style="margin-top:8px;">← Back to Home</button>
+  <!-- SECTION 1: KAUSHAL (Technology & Skills — Live Phase 2) -->
+  <section id="view-kaushal" class="mode-view">
+    <div class="section-hub">
+      <div class="section-inner">
+        <div class="section-hero">
+          <div class="portal-icon teal-icon section-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 18 22 12 16 6"/>
+              <polyline points="8 6 2 12 8 18"/>
+            </svg>
+          </div>
+          <div>
+            <h1><span class="deva-accent-teal">कौशल</span> Kaushal</h1>
+            <p class="hub-sub">Pick a tech stack, complete modules with 70%+ quizzes, pass the final test &amp; earn a basics certificate. Generated stacks are cached so repeat requests use 0 extra tokens.</p>
+          </div>
+          <button class="ghost-btn section-pill" id="kaushalBackBtn">← Home</button>
+        </div>
+
+        <!-- Stack Picker -->
+        <div class="mod-form-card" id="kaushalPicker">
+          <div class="mod-form-row">
+            <input type="text" id="kaushalStackInput" class="text-input mod-grow" placeholder="Enter a tech stack (e.g., HTML, CSS &amp; JavaScript, Python Basics, SQL)…" maxlength="100" />
+            <select id="kaushalLevelSelect" class="mini-select" style="padding:9px 12px;">
+              <option value="beginner">Beginner</option>
+              <option value="intermediate">Intermediate</option>
+            </select>
+            <button class="btn-amber" id="kaushalGenerateBtn">Start Learning →</button>
+          </div>
+          <div class="prompt-chips" style="margin-top:10px;justify-content:flex-start;">
+            <button class="p-chip k-chip" data-stack="HTML, CSS and JavaScript">HTML, CSS &amp; JS</button>
+            <button class="p-chip k-chip" data-stack="Python Basics">Python Basics</button>
+            <button class="p-chip k-chip" data-stack="SQL and Databases">SQL &amp; Databases</button>
+            <button class="p-chip k-chip" data-stack="Git and GitHub">Git &amp; GitHub</button>
+          </div>
+        </div>
+
+        <!-- Cached / Already Generated Stacks (0 tokens!) -->
+        <div id="kaushalLibraryWrap">
+          <div class="hub-section-head"><span>Saved &amp; Cached Stacks</span><span class="count-pill" id="kaushalCacheCount">0</span></div>
+          <div class="cached-grid" id="kaushalCachedGrid"></div>
+        </div>
+
+        <!-- Active Course Workspace -->
+        <div class="hidden" id="kaushalCourseView">
+          <div class="course-top-bar">
+            <div>
+              <span class="tag-pill teal" id="kCacheBadge">Cached · 0 tokens</span>
+              <h2 id="kCourseTitle" style="margin-top:6px;">Course</h2>
+              <p class="muted-sm" id="kCourseDesc"></p>
+            </div>
+            <button class="ghost-btn" id="kBackToLibraryBtn">← All Stacks</button>
+          </div>
+          <div class="course-layout">
+            <aside class="course-rail" id="kModuleRail"></aside>
+            <div class="course-main" id="kModuleContent"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: GRIHA (Home & Everyday Living — Live Phase 3) -->
+  <section id="view-griha" class="mode-view">
+    <div class="section-hub">
+      <div class="section-inner">
+        <div class="section-hero">
+          <div class="portal-icon sage-icon section-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5 12 3l9 7.5"/>
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/>
+              <path d="M9.5 21v-6a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6"/>
+            </svg>
+          </div>
+          <div>
+            <h1><span class="deva-accent-sage">गृह</span> Griha</h1>
+            <p class="hub-sub">Learn <strong>any</strong> everyday task — home skills, organization, gardening, recipes, or safe fixes — with a stepwise flowchart, visual step guides &amp; automatic safety checks.</p>
+          </div>
+          <button class="ghost-btn section-pill" id="grihaBackBtn">← Home</button>
+        </div>
+
+        <!-- Griha Request Form -->
+        <div class="mod-form-card" id="grihaFormCard">
+          <div class="mod-form-row" style="margin-bottom:10px;">
+            <div class="seg-group" id="grihaTypeGroup">
+              <button class="seg active" data-val="general">Any Task</button>
+              <button class="seg" data-val="recipe">Recipe</button>
+              <button class="seg" data-val="repair">Safe Fix</button>
+            </div>
+            <input type="text" id="grihaTaskInput" class="text-input mod-grow" placeholder="Ask for ANY task (e.g., Organize my study desk, Plant a sapling, Make Masala Chai…)" maxlength="140" />
+            <button class="btn-amber" id="grihaGenerateBtn">Build Flowchart &amp; Steps →</button>
+          </div>
+          <input type="text" id="grihaDetailsInput" class="text-input" style="width:100%;" placeholder="Optional details (goal, available tools/ingredients, space size, allergies, or constraints…)" maxlength="400" />
+          <div class="hazard-row hidden" id="grihaHazardRow">
+            <span class="muted-xs" style="color:var(--rose);font-weight:600;">Safety check — tick any that apply:</span>
+            <label class="hz-check"><input type="checkbox" value="sparks" /> Sparks</label>
+            <label class="hz-check"><input type="checkbox" value="burning_smell" /> Burning smell / smoke</label>
+            <label class="hz-check"><input type="checkbox" value="water_damage" /> Water damage / wet</label>
+            <label class="hz-check"><input type="checkbox" value="shock" /> Electric shock</label>
+          </div>
+          <div class="prompt-chips" style="margin-top:10px;justify-content:flex-start;">
+            <button class="p-chip g-chip" data-type="general" data-task="Organize a messy study desk">Organize Study Desk</button>
+            <button class="p-chip g-chip" data-type="general" data-task="Fold a t-shirt neatly">Fold a T-Shirt</button>
+            <button class="p-chip g-chip" data-type="general" data-task="Plant a sapling in a pot">Plant a Sapling</button>
+            <button class="p-chip g-chip" data-type="recipe" data-task="Masala Chai">Masala Chai</button>
+            <button class="p-chip g-chip" data-type="repair" data-task="Descale an electric kettle">Descale Kettle</button>
+          </div>
+        </div>
+
+        <!-- Cached / Curated Guides -->
+        <div id="grihaLibraryWrap">
+          <div class="hub-section-head"><span>Reviewed &amp; Cached Guides</span><span class="count-pill" id="grihaCacheCount">0</span></div>
+          <div class="cached-grid" id="grihaCachedGrid"></div>
+        </div>
+
+        <!-- Active Guide OR Safety Refusal Screen -->
+        <div class="hidden" id="grihaResultView"></div>
+      </div>
     </div>
   </section>
 
@@ -533,23 +669,41 @@
     </div>
   </div>
 
-  <!-- Auth Placeholder Modal -->
+  <!-- Mandatory Google Sign-In Gate (shown when Supabase OAuth is enabled & user is signed out) -->
+  <div class="auth-gate-overlay hidden" id="authGateOverlay" role="dialog" aria-modal="true" aria-labelledby="authGateTitle">
+    <div class="auth-gate-card">
+      <img src="/brand/bodhi-logo-short.svg" alt="Bodhi" class="auth-gate-emblem" />
+      <h1 id="authGateTitle">Bodhi <span class="deva-accent">बोधि</span></h1>
+      <p class="auth-gate-sub">Sign in with Google to access <strong>Kaushal</strong>, <strong>Griha</strong>, and <strong>Pariksha</strong>, and save your progress, certificates &amp; guides.</p>
+      <button class="btn-amber auth-gate-btn" id="gateGoogleBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+      <p class="muted-xs" id="authGateNote">Google sign-in is required to keep your learning progress private and synced.</p>
+    </div>
+  </div>
+
+  <!-- Auth Modal (Google OAuth via Supabase) -->
   <div class="modal-backdrop hidden" id="authModal">
     <div class="modal">
       <div class="modal-head">
-        <h3>Account & Sync</h3>
+        <h3>Account &amp; Sync</h3>
         <button class="ghost-btn" id="closeAuthModal">Close</button>
       </div>
-      <p class="muted-sm">You’re currently in <strong>Guest Workspace</strong>. Authentication (Google OAuth / Email) is reserved in <code>backend/auth/router.py</code> and will plug in seamlessly later.</p>
+      <p class="muted-sm" id="authStatusMsg">Checking authentication status…</p>
       <div class="auth-preview-btns">
-        <button class="ghost-btn full" disabled>Continue with Google (Coming soon)</button>
-        <button class="ghost-btn full" disabled>Continue with Email (Coming soon)</button>
+        <button class="btn-amber" id="googleSignInBtn" style="width:100%;">Continue with Google</button>
+        <button class="ghost-btn full hidden" id="signOutBtn">Sign out</button>
       </div>
     </div>
   </div>
 
   <div class="toast hidden" id="toast"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/modules.js"></script>
 </body>
 </html>

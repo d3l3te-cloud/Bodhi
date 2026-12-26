@@ -267,21 +267,25 @@
       if (!authModal.classList.contains("hidden")) authModal.classList.add("hidden");
     });
 
-    // Mode nav (Landing Home, Spaces, Tutor)
+    // Mode nav (Landing Home, Kaushal, Griha, Pariksha/Spaces)
     const switchMode = (mode) => {
       document.querySelectorAll(".mode-tab").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
       document.querySelectorAll(".mode-view").forEach((v) => v.classList.remove("active"));
       $(`view-${mode}`)?.classList.add("active");
       if (mode === "spaces" && !activeSpace) showHub();
-      if (mode === "home" || mode === "tutor") spaceCrumb.classList.add("hidden");
+      if (mode !== "spaces") spaceCrumb.classList.add("hidden");
     };
 
     document.querySelectorAll(".mode-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchMode(btn.dataset.mode));
     });
-    $("enterSpacesBtn")?.addEventListener("click", () => switchMode("spaces"));
-    $("enterTutorBtn")?.addEventListener("click", () => switchMode("tutor"));
-    $("tutorBackBtn")?.addEventListener("click", () => switchMode("home"));
+    $("enterKaushalBtn")?.addEventListener("click", () => switchMode("kaushal"));
+    $("enterGrihaBtn")?.addEventListener("click", () => switchMode("griha"));
+    $("enterParikshaBtn")?.addEventListener("click", () => switchMode("spaces"));
+    $("kaushalBackBtn")?.addEventListener("click", () => switchMode("home"));
+    $("grihaBackBtn")?.addEventListener("click", () => switchMode("home"));
+    $("kaushalToParikshaBtn")?.addEventListener("click", () => switchMode("spaces"));
+    $("grihaToParikshaBtn")?.addEventListener("click", () => switchMode("spaces"));
 
     // Studio tabs
     document.querySelectorAll(".tool-tab").forEach((btn) => {
