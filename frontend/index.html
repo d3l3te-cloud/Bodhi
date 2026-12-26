@@ -55,7 +55,7 @@
 
     <nav class="mode-nav" aria-label="Workspace modes">
       <button class="mode-tab" data-mode="spaces">Spaces</button>
-      <button class="mode-tab" data-mode="tutor">Tutor <span class="badge-soon">Soon</span></button>
+      <button class="mode-tab" data-mode="tutor">Tutor <span class="badge-beta">Beta</span></button>
     </nav>
 
     <div class="topbar-right">
@@ -122,11 +122,11 @@
             <div class="portal-body">
               <div class="portal-head">
                 <h2>Tutor</h2>
-                <span class="portal-pill soon">Soon</span>
+                <span class="portal-pill beta">Beta</span>
               </div>
-              <p>Interactive voice-first teacher that breaks down any concept with smooth, real-time visual explanations synced to speech.</p>
+              <p>Voice-first teacher that explains any topic with smooth 60fps animations synced to speech, timed quizzes &amp; on-demand PDF notes.</p>
             </div>
-            <span class="portal-cta muted-cta">Explore Tutor →</span>
+            <span class="portal-cta">Open Tutor →</span>
           </button>
         </div>
       </div>
@@ -391,14 +391,127 @@
     </div>
   </section>
 
-  <!-- FEATURE 2: TUTOR (Interactive Mode Slot) -->
+  <!-- FEATURE 2: BODHI TUTOR (Clean minimal black/themed 60fps voice-synced visual stage) -->
   <section id="view-tutor" class="mode-view">
-    <div class="slot-card">
-      <img src="/brand/bodhi-logo-short.svg" alt="Bodhi" class="slot-mark" />
-      <span class="mc-tag">Coming Soon</span>
-      <h2>Bodhi Tutor</h2>
-      <p>Your personal voice-first teacher — explaining any topic in short, visual, interactive lessons synced smoothly with speech.</p>
-      <button class="ghost-btn" id="tutorBackBtn" style="margin-top:8px;">← Back to Home</button>
+    <div class="tutor-shell" id="tutorShell" data-tstate="idle">
+      <div class="tutor-aura"></div>
+
+      <!-- Minimal floating top bar inside Tutor -->
+      <div class="tutor-topbar">
+        <div class="tutor-top-left">
+          <button class="tutor-pill-btn" id="tutorHomeBtn">← Home</button>
+          <span class="tutor-beta-pill">Beta</span>
+          <span class="tutor-topic-lbl" id="tutorTopicLbl"></span>
+        </div>
+        <div class="tutor-top-right">
+          <select id="tutorLangSelect" class="tutor-select" aria-label="Tutor language">
+            <option value="auto">Lang: Auto</option>
+            <option value="en-IN">English</option>
+            <option value="hi-IN">हिन्दी</option>
+            <option value="bn-IN">বাংলা</option>
+            <option value="ta-IN">தமிழ்</option>
+            <option value="te-IN">తెలుగు</option>
+            <option value="mr-IN">मराठी</option>
+            <option value="gu-IN">ગુજરાતી</option>
+            <option value="kn-IN">ಕನ್ನಡ</option>
+            <option value="ml-IN">മലയാളം</option>
+            <option value="pa-IN">ਪੰਜਾਬੀ</option>
+            <option value="od-IN">ଓଡ଼ିଆ</option>
+          </select>
+          <select id="tutorVoiceSelect" class="tutor-select" aria-label="Tutor voice">
+            <option value="auto">Voice: Auto</option>
+          </select>
+          <button class="tutor-pill-btn accent hidden" id="tutorQuizBtn">Quiz</button>
+          <button class="tutor-pill-btn accent hidden" id="tutorNotesBtn">Notes</button>
+          <button class="tutor-pill-btn hidden" id="tutorNewBtn" title="New session">New</button>
+          <button class="tutor-pill-btn tutor-fs-btn" id="tutorFsBtn" title="Locked fullscreen focus mode (F)" aria-label="Enter locked fullscreen">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+            </svg>
+            <span class="tutor-fs-lbl">Fullscreen</span>
+          </button>
+          <div class="tutor-fs-lockbar hidden" id="tutorFsLockBar">
+            <button class="tutor-pill-btn accent" id="tutorFsLockToggle" title="Lock or unlock fullscreen controls" aria-label="Unlock controls">
+              <span id="tutorFsLockIcon">🔒</span>
+              <span id="tutorFsLockTxt">Locked</span>
+            </button>
+            <button class="tutor-pill-btn" id="tutorFsExitBtn" title="Exit fullscreen (Esc)" aria-label="Exit fullscreen">Exit</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centerpiece Stage -->
+      <div class="tutor-stage">
+        <!-- Idle / Listening / Thinking Fluid Orb -->
+        <div class="tutor-orb-view" id="tutorOrbView">
+          <div class="tutor-orb-wrap" id="tutorOrbTap" role="button" tabindex="0" aria-label="Speak to Bodhi Tutor">
+            <canvas id="tutorOrbCanvas" width="480" height="480"></canvas>
+          </div>
+          <p class="tutor-status-text" id="tutorStatusText">Ask anything — speak or type below</p>
+          <div class="tutor-starters" id="tutorStarters">
+            <button class="tutor-chip" data-topic="Explain how Binary Search works">Binary Search</button>
+            <button class="tutor-chip" data-topic="Explain how a Linked List works">Linked List</button>
+            <button class="tutor-chip" data-topic="Explain gravity and free fall">Gravity</button>
+            <button class="tutor-chip" data-topic="Explain derivatives intuitively">Derivatives</button>
+            <button class="tutor-chip" data-topic="Explain how sound waves travel">Sound Waves</button>
+          </div>
+        </div>
+
+        <!-- Live 60fps Animated Lesson Canvas -->
+        <div class="tutor-canvas-view hidden" id="tutorCanvasView">
+          <div class="tutor-canvas-frame" id="tutorCanvasFrame">
+            <canvas id="tutorAnimCanvas"></canvas>
+            <!-- Miniature live audio-reactive orb docked cleanly inside reserved top-right corner -->
+            <canvas id="tutorMiniOrb" width="88" height="88" class="tutor-mini-orb"></canvas>
+          </div>
+          <div class="tutor-beat-bar">
+            <div class="tutor-beat-fill" id="tutorBeatFill"></div>
+          </div>
+          <div class="tutor-caption-row">
+            <p class="tutor-caption" id="tutorCaption"></p>
+            <div class="tutor-meta-right">
+              <span class="tutor-sync-pill hidden" id="tutorSyncPill"><span class="sync-dot"></span><span id="tutorSyncTxt">Preparing scene…</span></span>
+              <span class="tutor-beat-step" id="tutorBeatStep"></span>
+            </div>
+          </div>
+          <!-- Check-in prompt after lesson beats -->
+          <div class="tutor-checkin hidden" id="tutorCheckin">
+            <p id="tutorCheckinQ"></p>
+            <div class="tutor-checkin-actions">
+              <button class="tutor-pill-btn accent" id="tutorAskFollowBtn">Ask / Continue</button>
+              <button class="tutor-pill-btn" id="tutorCheckQuizBtn">Take Timed Quiz</button>
+              <button class="tutor-pill-btn" id="tutorCheckNotesBtn">Get Notes (PDF)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timed Interactive Quiz Overlay -->
+        <div class="tutor-overlay-card hidden" id="tutorQuizCard"></div>
+
+        <!-- Lazy On-Demand Notes Sheet -->
+        <div class="tutor-overlay-card hidden" id="tutorNotesCard"></div>
+      </div>
+
+      <!-- Minimal Floating Bottom Dock (Mic + Ghost Prompt Input) -->
+      <div class="tutor-dock-wrap">
+        <div class="tutor-dock">
+          <button class="tutor-mic-btn" id="tutorMicBtn" aria-label="Speak to Tutor (Space)" title="Speak or interrupt (Space)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="22"/>
+            </svg>
+          </button>
+          <input id="tutorInput" type="text" placeholder="Ask any topic, quiz me, or say “notes”…" autocomplete="off" />
+          <button class="tutor-dock-icon hidden" id="tutorPauseBtn" aria-label="Pause or resume" title="Pause / Resume">
+            <svg id="tutorPauseIcon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>
+            </svg>
+          </button>
+          <button class="tutor-send-btn" id="tutorSendBtn" aria-label="Send">→</button>
+        </div>
+        <p class="tutor-disclaimer" role="note">Beta · AI-generated explanations &amp; animations can make mistakes — double-check important math, graphs, and code.</p>
+      </div>
     </div>
   </section>
 
@@ -551,5 +664,6 @@
   <div class="toast hidden" id="toast"></div>
 
   <script src="/static/app.js"></script>
+  <script src="/static/tutor.js"></script>
 </body>
 </html>

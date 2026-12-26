@@ -59,7 +59,7 @@ async def api_status():
         "voices": VOICE_PRESETS,
         "features": {
             "spaces": True,
-            "interactive": False,
+            "interactive": True,
             "chat": False,
         },
     }
