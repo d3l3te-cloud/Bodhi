@@ -12,6 +12,32 @@
     return authToken ? { ...extra, Authorization: `Bearer ${authToken}` } : { ...extra };
   }
 
+  // Automatically attach Bearer token to ALL same-origin /api/* calls (app.js, exam_mode.js, tutor.js)
+  // so every Pariksha Space, file, chat, and Tutor session stays strictly isolated per Google user!
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    try {
+      const urlStr = typeof input === "string" ? input : (input && input.url) || "";
+      const isLocalApi =
+        urlStr.startsWith("/api/") ||
+        urlStr.startsWith(`${window.location.origin}/api/`);
+      if (isLocalApi && authToken) {
+        const headers = new Headers(init.headers || (typeof input !== "string" && input?.headers) || undefined);
+        if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${authToken}`);
+        return _origFetch(input, { ...init, headers });
+      }
+    } catch (_) {}
+    return _origFetch(input, init);
+  };
+
+  window.bodhiAuthToken = () => authToken || "";
+  window.bodhiWithToken = (url) => {
+    if (!url || !authToken || typeof url !== "string") return url;
+    if (!url.startsWith("/api/")) return url;
+    const sep = url.includes("?") ? "&" : "?";
+    return `${url}${sep}token=${encodeURIComponent(authToken)}`;
+  };
+
   function showToast(msg) {
     const el = $("toast");
     if (!el) return;
@@ -157,7 +183,7 @@
         <button class="cached-card" data-slug="${esc(s.slug)}">
           <div class="cached-card-top">
             <span class="tag-pill teal">${esc(s.level)}</span>
-            <span class="muted-xs">${s.module_count} modules · 0 tokens</span>
+            <span class="muted-xs">${s.module_count} modules</span>
           </div>
           <h4>${esc(s.title)}</h4>
           <p class="muted-xs">${esc(s.description || "Structured modules, quizzes & certificate")}</p>
@@ -178,8 +204,26 @@
       return;
     }
     const btn = $("kaushalGenerateBtn");
+    const grid = $("kaushalCachedGrid");
+    const origGridHtml = grid ? grid.innerHTML : "";
+    const msgs = [
+      `Mapping your ${name} learning path…`,
+      "Breaking topics into crisp bite-sized modules…",
+      "Designing hands-on practice tasks…",
+      "Setting up quiz checkpoints…",
+      "Almost ready — polishing your course!",
+    ];
+    let mi = 0;
     btn.disabled = true;
-    btn.textContent = "Checking cache / building…";
+    btn.textContent = "Building course…";
+    if (grid) {
+      grid.innerHTML = `<div style="grid-column:1/-1;">${loaderHtml(msgs[0], "Your personalized roadmap is being prepared.")}</div>`;
+    }
+    const ticker = setInterval(() => {
+      mi = (mi + 1) % msgs.length;
+      const tEl = grid?.querySelector(".bodhi-loader-title");
+      if (tEl) tEl.textContent = msgs[mi];
+    }, 2100);
     try {
       const resp = await fetch("/api/kaushal/stacks", {
         method: "POST",
@@ -189,14 +233,16 @@
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || "Could not load skill stack");
       kStack = data.stack;
-      kProgress = data.progress || { passed_modules: [], quiz_scores: {}, final_test_score: null };
+      kProgress = data.progress || { passed_modules: [], quiz_scores: {}, quiz_answers: {}, final_test_score: null };
       kActiveIdx = 0;
-      showToast(kStack.cached ? "Loaded from cache (0 tokens used)!" : "Course generated & cached!");
+      showToast(kStack.cached ? "Course ready!" : "Course created!");
       renderKaushalCourse();
       loadKaushalLibrary();
     } catch (err) {
+      if (grid) grid.innerHTML = origGridHtml;
       showToast(err.message);
     } finally {
+      clearInterval(ticker);
       btn.disabled = false;
       btn.textContent = "Start Learning →";
     }
@@ -208,7 +254,14 @@
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || "Not found");
       kStack = data.stack;
-      kProgress = data.progress || { passed_modules: [], quiz_scores: {}, final_test_score: null };
+      kProgress = {
+        passed_modules: [],
+        quiz_scores: {},
+        quiz_answers: {},
+        final_answers: [],
+        final_test_score: null,
+        ...(data.progress || {}),
+      };
       kActiveIdx = 0;
       renderKaushalCourse();
     } catch (err) {
@@ -216,22 +269,11 @@
     }
   }
 
-  function renderKaushalCourse() {
-    if (!kStack) return;
-    $("kaushalPicker")?.classList.add("hidden");
-    $("kaushalLibraryWrap")?.classList.add("hidden");
-    $("kaushalCourseView")?.classList.remove("hidden");
-
-    $("kCourseTitle").textContent = kStack.title;
-    $("kCourseDesc").textContent = kStack.description || "";
-    $("kCacheBadge").textContent = kStack.cached ? "Loaded from cache · 0 tokens" : "Generated & saved to cache";
-
+  function buildKaushalRailHtml() {
     const mods = kStack.modules || [];
     const passedSet = new Set((kProgress.passed_modules || []).map(Number));
-    const rail = $("kModuleRail");
     const allPassed = mods.length > 0 && mods.every((_, i) => passedSet.has(i));
-
-    rail.innerHTML =
+    return (
       mods
         .map((m, i) => {
           const unlocked = i === 0 || passedSet.has(i - 1);
@@ -250,29 +292,109 @@
         .join("") +
       `<button class="k-mod-btn ${kActiveIdx === "final" ? "active" : ""} ${allPassed ? "" : "locked"}" data-idx="final" ${allPassed ? "" : "disabled"}>
         <span class="k-mod-status">${kProgress.final_test_score >= 70 ? "🎓" : allPassed ? "★" : "🔒"}</span>
-        <span class="k-mod-meta"><strong>Final Test &amp; Certificate</strong><small>${allPassed ? "Pass: 70%" : "Finish all modules"}</small></span>
-      </button>`;
+        <span class="k-mod-meta"><strong>Final Test &amp; Certificate</strong><small>${kProgress.final_test_score != null ? `Best: ${kProgress.final_test_score}%` : allPassed ? "Pass: 70%" : "Finish all modules"}</small></span>
+      </button>`
+    );
+  }
 
+  function refreshKaushalRail() {
+    const rail = $("kModuleRail");
+    if (!rail || !kStack) return;
+    rail.innerHTML = buildKaushalRailHtml();
     rail.querySelectorAll(".k-mod-btn:not(:disabled)").forEach((b) => {
       b.addEventListener("click", () => {
         kActiveIdx = b.dataset.idx === "final" ? "final" : Number(b.dataset.idx);
         renderKaushalCourse();
       });
     });
+  }
 
+  function renderKaushalCourse() {
+    if (!kStack) return;
+    $("kaushalPicker")?.classList.add("hidden");
+    $("kaushalLibraryWrap")?.classList.add("hidden");
+    $("kaushalCourseView")?.classList.remove("hidden");
+
+    $("kCourseTitle").textContent = kStack.title;
+    $("kCourseDesc").textContent = kStack.description || "";
+    $("kCacheBadge").textContent = kStack.cached ? "Saved Course" : "New Course";
+
+    refreshKaushalRail();
+
+    const mods = kStack.modules || [];
     if (kActiveIdx === "final") renderKaushalFinal();
     else renderKaushalModule(mods[kActiveIdx], kActiveIdx);
   }
 
-  function renderKaushalModule(mod, idx) {
+  function scoreQuestionsClient(questions, answers) {
+    let correct = 0;
+    const results = questions.map((q, i) => {
+      const chosen = i < answers.length ? Number(answers[i]) : -1;
+      const correctIdx = Number(q.answer_index ?? 0);
+      const isRight = chosen === correctIdx;
+      if (isRight) correct += 1;
+      return { question_index: i, chosen, correct_index: correctIdx, is_correct: isRight, explanation: q.explanation || "" };
+    });
+    const pct = questions.length ? Math.round((correct / questions.length) * 100) : 0;
+    return { correct, total: questions.length, score: pct, passed: pct >= 70, results };
+  }
+
+  function buildQuizReviewHtml(questions, prefix, savedAnswers, isReview) {
+    return questions
+      .map((q, qi) => {
+        const chosen = isReview && qi < savedAnswers.length ? Number(savedAnswers[qi]) : -1;
+        const correctIdx = Number(q.answer_index ?? 0);
+        const isCorrect = isReview && chosen === correctIdx;
+        return `
+          <div class="q-card ${isReview ? (isCorrect ? "q-card-correct" : "q-card-wrong") : ""}" id="${prefix}Card_${qi}" style="margin-top:12px;">
+            <div class="q-title-row">
+              <div class="q-title">${qi + 1}. ${esc(q.question)}</div>
+              ${isReview ? `<span class="q-status-tag ${isCorrect ? "ok" : "bad"}">${isCorrect ? "✓ Correct" : "✗ Incorrect"}</span>` : ""}
+            </div>
+            <div class="q-opts">
+              ${(q.options || [])
+                .map((o, oi) => {
+                  const isPicked = chosen === oi;
+                  const isRightOpt = oi === correctIdx;
+                  let cls = "q-radio";
+                  let badge = "";
+                  if (isReview) {
+                    if (isPicked && isRightOpt) {
+                      cls += " q-opt-correct";
+                      badge = `<span class="q-opt-tag ok">Your answer · Correct</span>`;
+                    } else if (isPicked && !isRightOpt) {
+                      cls += " q-opt-wrong";
+                      badge = `<span class="q-opt-tag bad">Your answer</span>`;
+                    } else if (isRightOpt) {
+                      cls += " q-opt-answer";
+                      badge = `<span class="q-opt-tag ok">Correct answer</span>`;
+                    }
+                  }
+                  return `<label class="${cls}">
+                    <input type="radio" name="${prefix}_${qi}" value="${oi}" ${isPicked ? "checked" : ""} ${isReview ? "disabled" : ""} />
+                    <span class="q-opt-text">${esc(o)}</span>
+                    ${badge}
+                  </label>`;
+                })
+                .join("")}
+            </div>
+            <div class="q-exp ${isReview ? "" : "hidden"}" id="${prefix}Exp_${qi}">
+              ${isReview ? `<strong style="color:${isCorrect ? "var(--emerald)" : "var(--rose)"};">${isCorrect ? "Correct!" : "Review:"}</strong> ${esc(q.explanation || "")}` : ""}
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  function renderKaushalModule(mod, idx, forceFreshAttempt = false) {
     const main = $("kModuleContent");
     if (!mod || !main) return;
 
     // Lazy-load full lesson & quiz on demand if only the outline is stored
-    if (!mod.loaded || !mod.theory) {
+    if (!mod.loaded || !mod.theory || !Array.isArray(mod.quiz) || !mod.quiz.length) {
       main.innerHTML = loaderHtml(
-        `Loading Module ${idx + 1}: ${mod.title}`,
-        "Generating lesson & quiz once — future learners get it instantly!"
+        `Preparing Module ${idx + 1}: ${mod.title}`,
+        "Writing lesson, worked example & quiz…"
       );
       fetch(`/api/kaushal/stacks/${encodeURIComponent(kStack.slug)}/modules/${idx}/generate`, {
         method: "POST",
@@ -292,9 +414,17 @@
     }
 
     const quiz = mod.quiz || [];
+    const savedAnswers = (kProgress.quiz_answers && kProgress.quiz_answers[String(idx)]) || [];
+    const hasSavedAttempt = !forceFreshAttempt && savedAnswers.length === quiz.length && savedAnswers.some((a) => Number(a) >= 0);
+    const reviewSummary = hasSavedAttempt ? scoreQuestionsClient(quiz, savedAnswers) : null;
+    const mods = kStack.modules || [];
+    const passedSet = new Set((kProgress.passed_modules || []).map(Number));
+    const canGoNext = passedSet.has(idx);
+    const nextIsFinal = idx === mods.length - 1;
+
     main.innerHTML = `
       <div class="k-lesson-card">
-        <span class="tag-pill teal">Module ${idx + 1}</span>
+        <span class="tag-pill teal">Module ${idx + 1} of ${mods.length}</span>
         <h2>${esc(mod.title)}</h2>
         ${mod.objective ? `<p class="k-objective"><strong>Objective:</strong> ${esc(mod.objective)}</p>` : ""}
         <div class="k-theory md-content">${renderMd(mod.theory)}</div>
@@ -302,87 +432,89 @@
         ${mod.practice_task ? `<div class="k-practice"><h4>Practice Task</h4><p>${esc(mod.practice_task)}</p></div>` : ""}
       </div>
       <div class="k-quiz-card">
-        <h3>Module Quiz (Score 70%+ to unlock next module)</h3>
-        <div id="kQuizQuestions">
-          ${quiz
-            .map(
-              (q, qi) => `
-            <div class="q-card" style="margin-top:12px;">
-              <div class="q-title">${qi + 1}. ${esc(q.question)}</div>
-              <div class="q-opts">
-                ${(q.options || [])
-                  .map(
-                    (o, oi) =>
-                      `<label class="q-radio"><input type="radio" name="kq_${qi}" value="${oi}" /> <span>${esc(o)}</span></label>`
-                  )
-                  .join("")}
-              </div>
-              <div class="q-exp hidden" id="kqExp_${qi}"></div>
-            </div>`
-            )
-            .join("")}
+        <div class="k-quiz-head">
+          <h3>Module Quiz (Score 70%+ to unlock next module)</h3>
+          ${reviewSummary ? `<span class="tag-pill ${reviewSummary.passed ? "emerald" : "rose"}">Last attempt: ${reviewSummary.score}% (${reviewSummary.correct}/${reviewSummary.total})</span>` : ""}
         </div>
-        <div style="margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-          <button class="btn-amber" id="kSubmitQuizBtn">Submit Quiz</button>
-          <span id="kQuizResult" class="muted-sm"></span>
+        <div id="kQuizQuestions">
+          ${buildQuizReviewHtml(quiz, "kq", savedAnswers, hasSavedAttempt)}
+        </div>
+        <div class="k-quiz-actions">
+          ${hasSavedAttempt
+            ? `<button class="ghost-btn" id="kReattemptQuizBtn">↻ Reattempt Quiz</button>`
+            : `<button class="btn-amber" id="kSubmitQuizBtn">Submit Quiz</button>`}
+          ${canGoNext
+            ? `<button class="btn-amber" id="kNextModBtn">${nextIsFinal ? "Take Final Test →" : `Next: Module ${idx + 2} →`}</button>`
+            : ""}
+          <span id="kQuizResult" class="muted-sm">${reviewSummary ? `<strong style="color:${reviewSummary.passed ? "var(--emerald)" : "var(--rose)"};">${reviewSummary.passed ? "Passed! Next module unlocked." : "Need 70% to pass. Reattempt to unlock the next module."}</strong>` : ""}</span>
         </div>
       </div>`;
 
+    $("kReattemptQuizBtn")?.addEventListener("click", () => {
+      renderKaushalModule(mod, idx, true);
+      main.querySelector(".k-quiz-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+
+    $("kNextModBtn")?.addEventListener("click", () => {
+      kActiveIdx = nextIsFinal ? "final" : idx + 1;
+      renderKaushalCourse();
+      $("kaushalCourseView")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
     $("kSubmitQuizBtn")?.addEventListener("click", async () => {
+      const subBtn = $("kSubmitQuizBtn");
+      const resEl = $("kQuizResult");
       const answers = quiz.map((_, qi) => {
         const picked = main.querySelector(`input[name="kq_${qi}"]:checked`);
         return picked ? Number(picked.value) : -1;
       });
-      const resp = await fetch(`/api/kaushal/stacks/${encodeURIComponent(kStack.slug)}/quiz`, {
-        method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ module_index: idx, answers }),
-      });
-      const res = await resp.json();
-      if (!resp.ok) {
-        showToast(res.detail || "Could not submit quiz");
+      const unanswered = answers.map((a, i) => (a < 0 ? i : -1)).filter((i) => i >= 0);
+      if (unanswered.length) {
+        unanswered.forEach((i) => $(`kqCard_${i}`)?.classList.add("q-unanswered"));
+        if (resEl) resEl.innerHTML = `<strong style="color:var(--amber);">Please answer all questions before submitting.</strong>`;
+        $(`kqCard_${unanswered[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      kProgress = res.progress;
-      (res.results || []).forEach((r) => {
-        const exp = $(`kqExp_${r.question_index}`);
-        if (exp) {
-          exp.classList.remove("hidden");
-          exp.innerHTML = `<strong style="color:${r.is_correct ? "var(--emerald)" : "var(--rose)"};">${r.is_correct ? "Correct!" : "Review:"}</strong> ${esc(r.explanation)}`;
-        }
-      });
-      $("kQuizResult").innerHTML = `<strong style="color:${res.passed ? "var(--emerald)" : "var(--rose)"};">Score: ${res.score}% (${res.correct}/${res.total}) — ${res.passed ? "Passed! Next module unlocked." : "Need 70% to pass. Try again!"}</strong>`;
-      if (res.passed) {
-        showToast(`Passed Module ${idx + 1} (${res.score}%)!`);
-        // Re-render rail to unlock next module
-        const rail = $("kModuleRail");
-        const mods = kStack.modules || [];
-        const passedSet = new Set((kProgress.passed_modules || []).map(Number));
-        const allPassed = mods.every((_, i) => passedSet.has(i));
-        rail.querySelectorAll(".k-mod-btn").forEach((b) => {
-          const id = b.dataset.idx;
-          if (id === "final") {
-            b.disabled = !allPassed;
-            b.classList.toggle("locked", !allPassed);
-          } else {
-            const mi = Number(id);
-            const unl = mi === 0 || passedSet.has(mi - 1);
-            b.disabled = !unl;
-            b.classList.toggle("locked", !unl);
-            b.classList.toggle("done", passedSet.has(mi));
-          }
+      subBtn.disabled = true;
+      subBtn.textContent = "Calculating results…";
+      if (resEl) resEl.innerHTML = `<span class="muted-xs">Calculating results…</span>`;
+      try {
+        const resp = await fetch(`/api/kaushal/stacks/${encodeURIComponent(kStack.slug)}/quiz`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ module_index: idx, answers }),
         });
+        const res = await resp.json();
+        if (!resp.ok) {
+          showToast(res.detail || "Could not submit quiz");
+          return;
+        }
+        kProgress = res.progress || kProgress;
+        kProgress.quiz_answers = kProgress.quiz_answers || {};
+        kProgress.quiz_answers[String(idx)] = answers;
+        refreshKaushalRail();
+        if (res.passed) {
+          showToast(`Passed Module ${idx + 1} (${res.score}%)! Next module unlocked.`);
+        }
+        // Re-render in full review mode showing chosen options, right/wrong badges & Reattempt button
+        renderKaushalModule(mod, idx, false);
+        main.querySelector(".k-quiz-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } finally {
+        if (subBtn) {
+          subBtn.disabled = false;
+          subBtn.textContent = "Submit Quiz";
+        }
       }
     });
   }
 
-  function renderKaushalFinal() {
+  function renderKaushalFinal(forceFreshAttempt = false) {
     const main = $("kModuleContent");
     const questions = kStack.final_test || [];
     if (!questions.length) {
       main.innerHTML = loaderHtml(
         "Preparing Final Assessment…",
-        "Building 6 questions across all modules (cached for future learners)."
+        "Building 6 questions across all modules."
       );
       fetch(`/api/kaushal/stacks/${encodeURIComponent(kStack.slug)}/final/generate`, {
         method: "POST",
@@ -396,76 +528,105 @@
         })
         .catch((err) => {
           main.innerHTML = `<div class="safety-stop-card"><div class="safety-stop-head">Could not load final test</div><p>${esc(err.message)}</p><button class="btn-amber" id="kRetryFinalBtn">Retry</button></div>`;
-          $("kRetryFinalBtn")?.addEventListener("click", renderKaushalFinal);
+          $("kRetryFinalBtn")?.addEventListener("click", () => renderKaushalFinal());
         });
       return;
     }
+
+    const savedFinal = kProgress.final_answers || [];
+    const hasSavedAttempt = !forceFreshAttempt && savedFinal.length === questions.length && savedFinal.some((a) => Number(a) >= 0);
+    const reviewSummary = hasSavedAttempt ? scoreQuestionsClient(questions, savedFinal) : null;
+
     main.innerHTML = `
       <div class="k-quiz-card">
-        <span class="tag-pill amber">Final Assessment</span>
-        <h2 style="margin-top:6px;">${esc(kStack.title)} — Final Test</h2>
+        <div class="k-quiz-head">
+          <div>
+            <span class="tag-pill amber">Final Assessment</span>
+            <h2 style="margin-top:6px;">${esc(kStack.title)} — Final Test</h2>
+          </div>
+          ${reviewSummary ? `<span class="tag-pill ${reviewSummary.passed ? "emerald" : "rose"}">Last attempt: ${reviewSummary.score}% (${reviewSummary.correct}/${reviewSummary.total})</span>` : ""}
+        </div>
         <p class="muted-sm">Score 70% or higher to receive your verifiable basics certificate.</p>
         <div class="field-stack" style="margin-top:12px;max-width:340px;">
           <label class="field-lbl">Name on certificate</label>
           <input type="text" id="kLearnerName" class="text-input" value="${esc(currentUser.name || "Learner")}" maxlength="80" />
         </div>
-        ${questions
-          .map(
-            (q, qi) => `
-          <div class="q-card" style="margin-top:12px;">
-            <div class="q-title">${qi + 1}. ${esc(q.question)}</div>
-            <div class="q-opts">
-              ${(q.options || [])
-                .map((o, oi) => `<label class="q-radio"><input type="radio" name="kf_${qi}" value="${oi}" /> <span>${esc(o)}</span></label>`)
-                .join("")}
-            </div>
-          </div>`
-          )
-          .join("")}
-        <div style="margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-          <button class="btn-amber" id="kSubmitFinalBtn">Submit Final Test</button>
-          <span id="kFinalResult" class="muted-sm"></span>
+        ${buildQuizReviewHtml(questions, "kf", savedFinal, hasSavedAttempt)}
+        <div class="k-quiz-actions">
+          ${hasSavedAttempt
+            ? `<button class="ghost-btn" id="kReattemptFinalBtn">↻ Reattempt Final Test</button>`
+            : `<button class="btn-amber" id="kSubmitFinalBtn">Submit Final Test</button>`}
+          <span id="kFinalResult" class="muted-sm">${reviewSummary ? `<strong style="color:${reviewSummary.passed ? "var(--emerald)" : "var(--rose)"};">Score: ${reviewSummary.score}% (${reviewSummary.correct}/${reviewSummary.total})</strong>` : ""}</span>
         </div>
         <div id="kCertSlot" style="margin-top:18px;"></div>
       </div>`;
 
+    $("kReattemptFinalBtn")?.addEventListener("click", () => {
+      renderKaushalFinal(true);
+    });
+
     $("kSubmitFinalBtn")?.addEventListener("click", async () => {
+      const fBtn = $("kSubmitFinalBtn");
+      const fRes = $("kFinalResult");
       const answers = questions.map((_, qi) => {
         const picked = main.querySelector(`input[name="kf_${qi}"]:checked`);
         return picked ? Number(picked.value) : -1;
       });
-      const learner_name = $("kLearnerName")?.value.trim() || "Learner";
-      const resp = await fetch(`/api/kaushal/stacks/${encodeURIComponent(kStack.slug)}/final`, {
-        method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ answers, learner_name }),
-      });
-      const res = await resp.json();
-      if (!resp.ok) {
-        showToast(res.detail || "Could not submit final test");
+      const unanswered = answers.map((a, i) => (a < 0 ? i : -1)).filter((i) => i >= 0);
+      if (unanswered.length) {
+        unanswered.forEach((i) => $(`kfCard_${i}`)?.classList.add("q-unanswered"));
+        if (fRes) fRes.innerHTML = `<strong style="color:var(--amber);">Please answer all questions before submitting.</strong>`;
+        $(`kfCard_${unanswered[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
-      kProgress = res.progress;
-      $("kFinalResult").innerHTML = `<strong style="color:${res.passed ? "var(--emerald)" : "var(--rose)"};">Score: ${res.score}% (${res.correct}/${res.total})</strong>`;
-      if (res.certificate) {
-        const c = res.certificate;
-        $("kCertSlot").innerHTML = `
-          <div class="cert-card">
-            <div class="cert-eyebrow">BODHI · कौशल · CERTIFICATE OF COMPLETION</div>
-            <h2>${esc(c.learner_name)}</h2>
-            <p>successfully completed the basics track for</p>
-            <h3>${esc(c.stack_title)}</h3>
-            <div class="cert-meta">
-              <span>Score: <strong>${c.score}%</strong></span>
-              <span>ID: <code>${esc(c.cert_id)}</code></span>
-              <span>Date: ${new Date(c.issued_at).toLocaleDateString()}</span>
-            </div>
-            <p class="cert-disclaimer">${esc(c.disclaimer)}</p>
-            <button class="ghost-btn" onclick="window.print()" style="margin-top:10px;">Print / Save Certificate</button>
-          </div>`;
-        showToast("Certificate issued!");
-      } else {
-        showToast("Need 70% to earn the certificate. Review and retry!");
+      const learner_name = $("kLearnerName")?.value.trim() || "Learner";
+      fBtn.disabled = true;
+      fBtn.textContent = "Calculating results…";
+      if (fRes) fRes.innerHTML = `<span class="muted-xs">Calculating results…</span>`;
+      try {
+        const resp = await fetch(`/api/kaushal/stacks/${encodeURIComponent(kStack.slug)}/final`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ answers, learner_name }),
+        });
+        const res = await resp.json();
+        if (!resp.ok) {
+          showToast(res.detail || "Could not submit final test");
+          return;
+        }
+        kProgress = res.progress || kProgress;
+        kProgress.final_answers = answers;
+        refreshKaushalRail();
+        renderKaushalFinal(false);
+        if (res.certificate) {
+          const c = res.certificate;
+          const slot = $("kCertSlot");
+          if (slot) {
+            slot.innerHTML = `
+              <div class="cert-card">
+                <div class="cert-eyebrow">BODHI · कौशल · CERTIFICATE OF COMPLETION</div>
+                <h2>${esc(c.learner_name)}</h2>
+                <p>successfully completed the basics track for</p>
+                <h3>${esc(c.stack_title)}</h3>
+                <div class="cert-meta">
+                  <span>Score: <strong>${c.score}%</strong></span>
+                  <span>ID: <code>${esc(c.cert_id)}</code></span>
+                  <span>Date: ${new Date(c.issued_at).toLocaleDateString()}</span>
+                </div>
+                <p class="cert-disclaimer">${esc(c.disclaimer)}</p>
+                <button class="ghost-btn" onclick="window.print()" style="margin-top:10px;">Print / Save Certificate</button>
+              </div>`;
+            slot.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+          showToast("Certificate issued!");
+        } else {
+          showToast("Need 70% to earn the certificate. Review and retry!");
+        }
+      } finally {
+        if (fBtn) {
+          fBtn.disabled = false;
+          fBtn.textContent = "Submit Final Test";
+        }
       }
     });
   }
@@ -562,7 +723,7 @@
         <button class="cached-card" data-slug="${esc(g.slug)}">
           <div class="cached-card-top">
             <span class="tag-pill ${g.reviewed ? "amber" : "teal"}">${g.reviewed ? "Reviewed" : "Cached"}</span>
-            <span class="muted-xs">${esc(g.task_type)} · 0 tokens</span>
+            <span class="muted-xs">${esc(g.task_type)}</span>
           </div>
           <h4>${esc(g.title)}</h4>
         </button>`
@@ -611,7 +772,7 @@
       if (res.refused) {
         renderGrihaRefusal(res.safety);
       } else if (res.guide) {
-        showToast(res.cached ? "Loaded from cache (0 tokens used)!" : "Guide generated & cached!");
+        showToast("Guide ready!");
         renderGrihaGuide(res.guide);
         loadGrihaLibrary();
       }
@@ -657,7 +818,7 @@
             <h2 style="margin-top:8px;">${esc(guide.title)}</h2>
             <p class="muted-sm">${esc(guide.summary || "")}</p>
           </div>
-          <span class="muted-xs">${guide.cached ? "Cached · 0 tokens" : "Saved to cache"}</span>
+          <span class="muted-xs">${guide.cached ? "Saved Guide" : "Ready"}</span>
         </div>
 
         ${warnings.length || allergies.length ? `
