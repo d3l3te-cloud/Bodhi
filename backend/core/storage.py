@@ -114,7 +114,7 @@ def _migrate_legacy_sources_once() -> None:
 # ---------------------------------------------------------------------------
 # Space CRUD
 # ---------------------------------------------------------------------------
-def create_space(name: str, description: str = "", accent: str = "") -> dict[str, Any]:
+def create_space(name: str, description: str = "", accent: str = "", owner_id: str = "guest") -> dict[str, Any]:
     space_id = f"spc_{uuid.uuid4().hex[:10]}"
     sdir = _space_dir(space_id)
     _space_sources_dir(space_id).mkdir(parents=True, exist_ok=True)
@@ -125,6 +125,7 @@ def create_space(name: str, description: str = "", accent: str = "") -> dict[str
 
     meta = {
         "id": space_id,
+        "owner_id": owner_id or "guest",
         "name": name.strip()[:80] or "Untitled Space",
         "description": description.strip()[:200],
         "accent": chosen_accent,
@@ -139,7 +140,18 @@ def create_space(name: str, description: str = "", accent: str = "") -> dict[str
     return meta
 
 
-def list_spaces() -> list[dict[str, Any]]:
+def restore_space_from_remote(meta: dict[str, Any], owner_id: str) -> None:
+    """Save a Space restored from Supabase DB into local disk cache under the verified owner_id."""
+    sid = meta.get("id")
+    if not sid:
+        return
+    meta = dict(meta)
+    meta["owner_id"] = owner_id
+    _space_sources_dir(sid).mkdir(parents=True, exist_ok=True)
+    _space_meta_path(sid).write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def list_spaces(user_id: Optional[str] = None) -> list[dict[str, Any]]:
     _migrate_legacy_sources_once()
     items: list[dict[str, Any]] = []
     for p in SPACES_DIR.iterdir():
@@ -147,10 +159,19 @@ def list_spaces() -> list[dict[str, Any]]:
         if p.is_dir() and mp.exists():
             try:
                 m = json.loads(mp.read_text(encoding="utf-8"))
+                owner = m.get("owner_id") or "guest"
+                # Strict per-user isolation when authenticated via Supabase Google OAuth
+                if user_id:
+                    if owner != user_id:
+                        continue
+                else:
+                    if owner != "guest":
+                        continue
                 art = m.get("artifacts") or {}
                 items.append(
                     {
                         "id": m["id"],
+                        "owner_id": owner,
                         "name": m.get("name", "Untitled Space"),
                         "description": m.get("description", ""),
                         "accent": m.get("accent", SPACE_ACCENTS[0]),
@@ -162,6 +183,7 @@ def list_spaces() -> list[dict[str, Any]]:
                             + len(art.get("audios") or [])
                             + len(art.get("infographics") or {})
                             + len(art.get("quizzes") or {})
+                            + len(art.get("exam_packs") or [])
                         ),
                         "created_at": m.get("created_at", 0),
                         "updated_at": m.get("updated_at", 0),
@@ -173,12 +195,17 @@ def list_spaces() -> list[dict[str, Any]]:
     return items
 
 
-def get_space(space_id: str) -> Optional[dict[str, Any]]:
+def get_space(space_id: str, user_id: Optional[str] = None) -> Optional[dict[str, Any]]:
     _migrate_legacy_sources_once()
     mp = _space_meta_path(space_id)
     if not mp.exists():
         return None
-    return json.loads(mp.read_text(encoding="utf-8"))
+    meta = json.loads(mp.read_text(encoding="utf-8"))
+    if user_id is not None:
+        owner = meta.get("owner_id") or "guest"
+        if owner != user_id:
+            return None
+    return meta
 
 
 def update_space(space_id: str, meta: dict[str, Any]) -> None:

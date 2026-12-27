@@ -11,36 +11,53 @@
   <img src="https://img.shields.io/badge/Python-3.11%2B-f6b25e?style=flat-square&logo=python&logoColor=white" alt="Python" />
   <img src="https://img.shields.io/badge/FastAPI-0.115%2B-38bdf8?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Languages-22%20Indic%20%2B%20English-34d399?style=flat-square" alt="Multilingual" />
-  <img src="https://img.shields.io/badge/Status-v1.0%20Spaces%20Live-a78bfa?style=flat-square" alt="Status" />
+  <img src="https://img.shields.io/badge/Supabase-Auth%20%2B%20Sync-3ecf8e?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" />
 </p>
 
 ---
 
 ## Overview
 
-**Bodhi (बोधि)** transforms static PDFs and complex topics into calm, interactive, multilingual learning experiences across **English and Indian languages** (Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, and more).
+**Bodhi (बोधि)** turns PDFs, topics, and everyday questions into calm, interactive, multilingual learning experiences across **English and Indian languages** (Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi, Odia, and more).
 
-Bodhi is organized around two flagship modes from the landing page:
-- **Spaces** *(Live)* — NotebookLM-style multi-source workspaces for your PDFs.
-- **Tutor** *(In Development)* — Voice-first interactive teacher with synchronized visual explanations and structured skill tracks (`Technology`, `Home Science`, `Examination`).
+Bodhi is organized around **four integrated pillars** on the landing page:
+
+- **Kaushal (कौशल)** — Structured tech & skills courses with progressive 5-module roadmaps, lazy-loaded lessons, worked examples, `70%+` unlock quizzes (with saved-answer review & reattempt), final assessment, and verifiable basics certificates.
+- **Griha (गृह)** — Everyday living guides (home skills, organization, gardening, recipes, safe low-risk fixes) with interactive flowcharts, step checklists, timers, and pre-flight safety hazard refusals.
+- **Pariksha (परीक्षा)** — Multi-source PDF study **Spaces** + **Exam Mode** (works with or without PDFs!), grounded Chat, Live Voice Mode, Audio Studio, Summaries, Flashcards, Infographics, Quizzes, and MathJax 3 vector PDF / HTML / DOCX / CSV / MD exports.
+- **Tutor (गुरु · Beta)** — Voice-first live teacher with 60fps speech-synced visual animations, dual verification, locked fullscreen focus mode, timed quizzes, and on-demand MathJax PDF notes.
 
 ---
 
-## What's Live in `Spaces`
+## Key Features (Verified Against Code)
 
-- **Multi-Source PDF Workspaces** — Create, rename (inline), color-code, and manage Spaces; toggle which PDFs are active context per query.
-- **HD PDF Parsing** — Async **Sarvam Document AI (Akshar)** pipeline (`output_format="md"`) with automatic `PyMuPDF` / `pypdf` fallback, plus a floating **PDF Pages / Extracted Text** viewer.
-- **Context-Grounded Chat** — Ranked passage retrieval (`[Source · Section N]`), crisp Markdown + **MathJax 3** equations, GPU-staggered reveal animations, and zero native browser popups.
-- **Live Voice Mode** — Fullscreen obsidian voice stage with a 60fps audio-reactive fluid orb, **16 kHz mono WAV** browser capture, adaptive VAD (noise-floor calibration, pre-roll buffer, echo cooldown), hands-free turn-taking, live synced subtitles, **17 selectable voice personas**, and automatic language switching (`Lang: Auto` + explicit *"translate into Bengali"* requests).
-- **Audio Studio** — NotebookLM-style episode player with a live 52-bar waveform visualizer, scrub bar, speed toggle (`1×–2×`), collapsible speaker-labeled transcript, and persistent per-Space episode library:
-  - **Brief** & **Deep Dive** solo narration (expressive tags, `<= 500` char sentence chunking, WAV stitching)
-  - **Conversation** two-host podcast dialogue (*Ananya & Kabir*)
-  - Optional focus prompt & selectable voice persona
-- **Summaries** — Short / Medium / Long summaries with natural, idiom-aware, proper-noun-preserving multilingual translation + optional focus prompt.
-- **Flashcards** — Interactive 3D flip-card deck (`Space` to flip, `←`/`→` to step), shuffle, grid view, MathJax support, and optional focus prompt.
-- **Infographics** — Auto-extracted metric cards, comparison bars, process steps, and key takeaways.
-- **Quizzes** — Interactive MCQs with instant feedback, explanations, MathJax support, and score tracking.
-- **Files & Export Studio** — Generate, preview, and download real **HTML** (standalone with MathJax 3 & dark/light theme), **PDF**, **Word (`.docx`)**, **CSV** (UTF-8-BOM Excel-ready for Indic scripts), and **Markdown (`.md`)** files — *either from the `Files` tab or by simply asking in Chat!*
+### Pariksha (Spaces + Exam Mode)
+- **Multi-Source PDF Workspaces** — Create, inline-rename, color-code, and manage per-user isolated Spaces with **stale-while-revalidate local caching**, shimmer skeleton cards, and a subtle `Syncing…` indicator.
+- **Mobile Add-Source Onboarding** — Opening an empty Space on mobile/tablet (`<= 960px`) spotlights the `◧` Sources button with a floating tooltip (`Open Sources` / `Got it`, persisted in `localStorage`).
+- **Exam Mode** (`backend/features/spaces/exam_mode.py`, `frontend/exam_mode.js`) — Works **with or without uploaded PDFs**:
+  - Modes: **Explain**, **Formulas**, **Revision**, **Quiz** (with cross-device saved attempt sync), and **Sample Paper**.
+  - Custom **Full Marks** (`5–500`), **Time / Duration**, selectable **Question Types** (`MCQ`, `Short`, `Long`, `Numericals`, `Derivations`, `Case Study`, `True/False`, `Fill Blanks`, `Coding`), plus natural-language prompt overrides.
+  - Second-pass **marks audit** (counts `OR` internal-choice pairs once and strips draft thinking notes).
+- **Real MathJax 3 Vector PDF Exports** (`backend/features/spaces/exporters.py`) — Renders standalone HTML with MathJax 3 via headless **Google Chrome** / **Microsoft Edge** (PyMuPDF Story fallback) using written-style `@media print` CSS (no gray scrollbars).
+- **HD PDF Parsing** — Async **Sarvam Document AI (Akshar)** pipeline (`output_format="md"`) with `PyMuPDF` fallback and a floating **PDF Pages / Extracted Text** viewer.
+- **Live Voice Mode** — Fullscreen obsidian voice stage with a 60fps fluid orb, **16 kHz mono WAV** capture, **fast adaptive VAD** (`140ms` echo cooldown, `3`-frame trigger, `900ms` silence hang time), live subtitles, 17 voice personas, and auto language switching.
+- **Audio Studio** — Brief, Deep Dive, and Conversation podcast modes with waveform visualizer, scrub bar, speed control, collapsible transcript, and per-Space episode library.
+- **Context-Grounded Chat, Summaries, Flashcards, Infographics, Quizzes & File Studio** — Markdown + MathJax 3, one-click **`Translate`**, in-chat quiz mode, and standalone HTML/PDF/DOCX/CSV/MD downloads.
+
+### Kaushal (Technology & Skills)
+- **Fast Outline + Lazy-Loaded Modules** (`backend/features/kaushal/service.py`) — Generates a 5-module roadmap first, then generates & caches each full module lesson, example, practice task, and 3-question quiz on demand.
+- **Resilient JSON Parsing** (`backend/core/sarvam_client.py`) — Outer-only Markdown fence stripping so inner ```` ```python ```` / ```` ```rust ```` code blocks never break `json.loads()`.
+- **Sequential `70%+` Unlock + Full Quiz Review & Reattempt** (`frontend/modules.js`) — Instant rail refresh & **`Next: Module N →`** button on pass; previously submitted module quizzes and final tests open in **Review Mode** (green/red badges, explanations, score pill, and **`↻ Reattempt`** button), synced cross-device via `kaushal_progress.quiz_scores`.
+- **Responsive Mobile/Tablet Layout** — Horizontal swipeable module rail on `<= 820px`, full-width stacked controls (`16px` inputs), wrapping quiz options, and horizontally scrollable code blocks.
+
+### Instant Doubt Solver & `Ask Bodhi` Selection Pill
+- **Floating Draggable FAB & Window** (`frontend/doubt.js`) — Drag the `? Doubt` button (persisted in `localStorage`) or the **Quick Doubt Solver** window header anywhere outside Pariksha.
+- **Hidden FAB in Pariksha + `Ask Bodhi` on Selection** — Inside Pariksha, the `? Doubt` FAB is hidden; selecting any phrase shows a floating **`Ask Bodhi`** chip that opens the drawer with **only the selected text** in the user bubble and the surrounding message sent silently as background context.
+- **Conversational Memory, Multilingual Auto-Switch & Site Guide** (`backend/features/chat/router.py`) — Keeps 12 turns of history until closed, defaults to `Auto` language (correctly handling follow-ups like `"in bangla"` or `"hindi me"`), and includes `BODHI_SITE_GUIDE` for site navigation help.
+
+### Authentication, Per-User Isolation & Sync
+- **Supabase Google OAuth + Mandatory Gate** (when configured) — Same-origin `/api/*` `fetch` interceptor attaches `Authorization: Bearer <jwt>`, and media/iframe/download URLs carry `?token=<jwt>`.
+- **Dual Storage** (`backend/core/supabase_sync.py`, `backend/core/storage.py`) — Syncs Spaces, chats, source texts, files/audio (private bucket `bodhi-files`), Kaushal progress, and Tutor sessions to Supabase when configured, with automatic local JSON fallback.
 
 ---
 
@@ -49,45 +66,45 @@ Bodhi is organized around two flagship modes from the landing page:
 | Bodhi Feature | Sarvam Model / Product | Role |
 | --- | --- | --- |
 | PDF Upload & Parsing | **Sarvam Document AI (Akshar)** | Async `doc_ai.parse(output_format="md")` → poll → ZIP Markdown (`PyMuPDF` fallback) |
-| Chat, Summaries, Flashcards, Quizzes, Infographics, Exports | **`sarvam-105b`** | Grounded Q&A, contextual translation, structured JSON, custom HTML/DOCX/PDF/CSV/MD authoring |
-| Audio Studio — Brief & Deep Dive | **`bulbul:v4-pro`** | Expressive narration (`<=470` char chunks, 12 tags, 100s timeout; fallback `v4-flash` → `v2`) |
-| Audio Studio — Conversation Podcast | **`bulbul:v4-flash`** | Fast two-host dialogue (*Ananya & Kabir*) with stitched WAV & pauses (fallback `v2`) |
-| Live Voice Mode — Speech-to-Text | **`saaras:v4`** | `mode="codemix"`, auto-detect across 22 Indic languages + English, 16 kHz mono WAV (fallback `saaras:v3` → `saarika:v2.5`) |
-| Live Voice Mode — Spoken Reply | **`bulbul:v4-flash`** | Ultra-fast natural replies with 17 selectable voice personas (`VOICE_PRESETS`) |
-| One-click `Translate` (Chat & Summary) | **`mayura:v1`** | `mode="modern-colloquial"` via `/api/spaces/{id}/translate` — preserves Markdown structure & URLs (fallback `sarvam-translate:v1`) |
-
-See **[ARCHITECTURE.md](ARCHITECTURE.md)** for exact endpoint paths, parameters, and fallback chains.
+| Chat, Exam Mode, Kaushal, Griha, Tutor, Doubt Solver, Exports | **`sarvam-105b`** | Grounded Q&A, structured JSON, exam papers, HTML/DOCX/PDF/CSV/MD authoring, animations |
+| Audio Studio — Brief & Deep Dive | **`bulbul:v4-pro`** | Expressive narration (`<=470` char chunks, WAV stitching; fallback `v4-flash` → `v2`) |
+| Audio Studio — Conversation Podcast | **`bulbul:v4-flash`** | Fast two-host dialogue (*Ananya & Kabir*) with stitched WAV |
+| Live Voice, Tutor & Voice Doubts — STT | **`saaras:v4`** | `mode="codemix"`, auto-detect across 22 Indic languages + English, 16 kHz mono WAV |
+| Live Voice, Tutor & Listen — TTS | **`bulbul:v4-flash`** | Fast natural speech across 17 selectable voice personas |
+| One-click `Translate` (Chat & Summary) | **`mayura:v1`** | `mode="modern-colloquial"` preserving Markdown structure & URLs (fallback `sarvam-translate:v1`) |
 
 ---
 
 ## Project Structure
 
 ```text
-brand/                         # Official Bodhi SVG logo kit (full, short, mono light/dark)
+brand/                                  # Official Bodhi SVG logo kit
 backend/
-  main.py                      # FastAPI entrypoint (mounts auth + feature routers)
+  main.py                               # FastAPI entrypoint (mounts auth + all feature routers)
   core/
-    config.py                  # Env loader, paths, languages, voice persona presets
-    storage.py                 # Local JSON/file persistence under data/ (swap for Postgres later)
-    sarvam_client.py           # Unified async Sarvam AI client (Doc AI, 105B, STT, TTS, Translate)
-  auth/
-    router.py                  # Reserved Auth slot (currently guest mode)
+    config.py                           # Env loader, paths, languages, voice persona presets
+    sarvam_client.py                    # Unified Sarvam AI client (safe JSON extraction, TTS/STT/Doc AI)
+    storage.py                          # Per-user local JSON/file storage & remote restore helper
+    supabase_client.py                  # Supabase REST/Storage/JWT helpers
+    supabase_sync.py                    # Cloud sync for Spaces, source texts, files & Tutor sessions
+  auth/router.py                        # Supabase Google OAuth status & profile sync
+  sql/
+    002_bodhi_spaces_tutor_schema.sql   # RLS schema for spaces, source texts, files & tutor sessions
+    003_grant_service_role.sql          # Explicit service_role GRANTs (fixes 403 / 42501)
   features/
-    spaces/                    # [LIVE] Bodhi Spaces (multi-source PDF studio, voice, exports)
-      router.py
-      service.py
-      exporters.py
-    interactive/               # [COLLABORATOR SLOT] Bodhi Tutor (Tech, Home Science, Exam + Animations)
-      router.py
-    chat/                      # [UPCOMING] General multilingual LLM mode
-      router.py
+    kaushal/                            # Kaushal courses, lazy modules, 70% quizzes & certificates
+    griha/                              # Griha everyday guides, flowcharts & safety checks
+    spaces/                             # Pariksha Spaces, Exam Mode, audio studio & exporters
+    interactive/                        # Bodhi Tutor (Beta) 60fps synced animations & notes
+    chat/                               # Conversational multilingual Doubt Solver & Site Guide
 frontend/
-  index.html                   # Landing page (Spaces / Tutor), Space Studio, Live Voice overlay
-  style.css                    # Warm obsidian + saffron-amber theme (Poppins, Hind, Tiro Devanagari Hindi)
-  app.js                       # Client state, MathJax/Markdown pipeline, audio visualizer, VAD
-ARCHITECTURE.md                # Technical module handoff notes
-ROADMAP.md                     # Saved Tutor plan, safety gates & innovation backlog
-CONTRIBUTING.md                # 2-person Git branching & PR workflow
+  index.html                            # Single-page shell (4 pillars, modals, Doubt drawer, Ask Bodhi pill)
+  style.css                             # Dark/Light theme, mobile 2-row navbar, responsive styles
+  app.js                                # Pariksha Spaces, caching/skeletons, Live Voice VAD, onboarding
+  modules.js                            # Auth fetch interceptor, Kaushal UI/review/reattempt, Griha UI
+  exam_mode.js                          # Exam Mode UI, custom marks/time/question types, quiz sync
+  doubt.js                              # Floating draggable Doubt FAB/window, Ask Bodhi selection pill
+  tutor.js                              # Tutor Beta canvas engine, fast VAD, fullscreen & notes
 ```
 
 ---
@@ -102,7 +119,7 @@ pip install -r requirements.txt
 ```
 
 ### 2. Configure environment
-Copy `.env.example` to `.env` and add your Sarvam API key:
+Copy `.env.example` to `.env` and fill in your keys:
 ```bash
 cp .env.example .env
 ```
@@ -111,11 +128,22 @@ SARVAM_API_KEY=your_sarvam_api_key_here
 SARVAM_BASE_URL=https://api.sarvam.ai/v2
 SARVAM_MODEL=sarvam-105b
 PORT=8000
+
+# Optional: Supabase Google OAuth & cross-device sync
+SUPABASE_URL=your_supabase_project_url
+SUPABASE_ANON_KEY=your_supabase_anon_key
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 ```
 
-> **Security:** `.env`, `data/`, and `projects/` are gitignored. Never commit API keys or private uploaded PDFs.
+> **Security:** `.env`, `data/`, and `projects/` are gitignored. Never commit API keys, service role keys, or private uploaded PDFs.
 
-### 3. Run the server
+### 3. Supabase setup (optional, for Google Sign-In & cloud sync)
+1. Run [backend/sql/002_bodhi_spaces_tutor_schema.sql](backend/sql/002_bodhi_spaces_tutor_schema.sql) in the Supabase SQL Editor (creates `spaces`, `space_source_texts`, `space_files`, `tutor_sessions` with RLS).
+2. Run [backend/sql/003_grant_service_role.sql](backend/sql/003_grant_service_role.sql) to ensure `service_role` has full table privileges.
+3. Create a **private** Storage bucket named `bodhi-files` for synced PDFs/audio/exports.
+4. Under **Authentication → URL Configuration → Redirect URLs**, add `http://localhost:8000/**` (and `https://*.trycloudflare.com/**` if testing via Cloudflare tunnel).
+
+### 4. Run the server
 ```bash
 python -m uvicorn backend.main:app --reload --port 8000
 ```
@@ -123,16 +151,9 @@ Open `http://localhost:8000`.
 
 ---
 
-## Collaborating (Two Developers)
+## Collaborating (Branch Control)
 
-We use a simple, conflict-free branching model — see **[CONTRIBUTING.md](CONTRIBUTING.md)** for full details:
-- `main` — stable production-ready code
+See **[CONTRIBUTING.md](CONTRIBUTING.md)** for full details:
+- `main` — stable merged release with all features working together
 - `dev` — shared integration branch
-- `feat/spaces` — Spaces, Live Voice, Exports & core platform polish
-- `feat/tutor` — Bodhi Tutor (`backend/features/interactive/` + synced animations)
-
----
-
-## Roadmap
-
-See **[ROADMAP.md](ROADMAP.md)** for the full saved **Bodhi Tutor** vision (`Technology`, `Home Science`, `Examination`), synced animation engine, hands-free cooking/repair voice mode, verifiable certificates, and safety/DPDP checklist.
+- `feat/*` — short-lived feature branches (e.g., `feat/exam-kaushal-ux`, `feat/spaces`, `feat/tutor`, `feat/struct`)

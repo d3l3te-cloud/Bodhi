@@ -165,6 +165,64 @@ async def db_patch(table: str, params: dict[str, str], payload: dict[str, Any]) 
         return False
 
 
+async def db_delete(table: str, params: dict[str, str]) -> bool:
+    if not is_supabase_admin_configured():
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            resp = await client.delete(
+                f"{get_supabase_url()}/rest/v1/{table}",
+                headers=_service_headers(prefer="return=minimal"),
+                params=params,
+            )
+        return resp.status_code < 400
+    except Exception as exc:
+        logger.warning("Supabase DELETE %s error: %s", table, exc)
+        return False
+
+
+async def storage_upload(bucket: str, object_path: str, data: bytes, mime_type: str = "application/octet-stream") -> bool:
+    """Upload binary file to Supabase Storage (gracefully returns False if bucket/key not ready)."""
+    if not is_supabase_admin_configured():
+        return False
+    key = get_supabase_service_key()
+    url = f"{get_supabase_url()}/storage/v1/object/{bucket}/{object_path.lstrip('/')}"
+    try:
+        async with httpx.AsyncClient(timeout=40.0) as client:
+            resp = await client.post(
+                url,
+                headers={
+                    "apikey": key,
+                    "Authorization": f"Bearer {key}",
+                    "Content-Type": mime_type,
+                    "x-upsert": "true",
+                },
+                content=data,
+            )
+        if resp.status_code >= 400:
+            logger.warning("Supabase Storage upload %s/%s failed (%s): %s", bucket, object_path, resp.status_code, resp.text[:160])
+            return False
+        return True
+    except Exception as exc:
+        logger.warning("Supabase Storage upload error: %s", exc)
+        return False
+
+
+async def storage_download(bucket: str, object_path: str) -> Optional[bytes]:
+    if not is_supabase_admin_configured():
+        return None
+    key = get_supabase_service_key()
+    url = f"{get_supabase_url()}/storage/v1/object/{bucket}/{object_path.lstrip('/')}"
+    try:
+        async with httpx.AsyncClient(timeout=40.0) as client:
+            resp = await client.get(url, headers={"apikey": key, "Authorization": f"Bearer {key}"})
+        if resp.status_code != 200:
+            return None
+        return resp.content
+    except Exception:
+        return None
+
+
 async def require_user_id(authorization: Optional[str]) -> Optional[str]:
     """Enforce mandatory Google Sign-In when Supabase Auth is configured.
 

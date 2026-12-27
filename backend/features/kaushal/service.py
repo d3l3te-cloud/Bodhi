@@ -134,6 +134,38 @@ async def list_cached_stacks() -> list[dict[str, Any]]:
     return sorted(seen.values(), key=lambda x: x.get("usage_count", 0), reverse=True)
 
 
+def _extract_json_safe(raw: str) -> Any:
+    """Resilient JSON extractor handling unescaped backslashes, trailing commas & markdown fences."""
+    try:
+        return extract_json_object(raw)
+    except Exception:
+        repaired = re.sub(r",\s*([}\]])", r"\1", raw or "")
+        repaired = re.sub(r'\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})', r"\\\\", repaired)
+        return extract_json_object(repaired)
+
+
+def _normalize_quiz(raw_quiz: Any, max_q: int = 6) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for q in (raw_quiz or [])[:max_q]:
+        if not isinstance(q, dict):
+            continue
+        qtext = str(q.get("question") or "").strip()
+        opts = [str(o).strip() for o in (q.get("options") or [])[:4] if str(o).strip()]
+        if not qtext or len(opts) < 2:
+            continue
+        try:
+            ans = int(q.get("answer_index", 0) or 0)
+        except Exception:
+            ans = 0
+        out.append({
+            "question": qtext,
+            "options": opts,
+            "answer_index": max(0, min(len(opts) - 1, ans)),
+            "explanation": str(q.get("explanation") or "").strip(),
+        })
+    return out
+
+
 async def get_or_generate_stack(
     stack_name: str,
     level: str = "beginner",
@@ -170,16 +202,23 @@ Return ONLY a valid JSON object:
   ]
 }}
 """
-    raw = await chat_105b(
-        [
-            {"role": "system", "content": "You are a senior curriculum architect. Output ONLY valid compact JSON."},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.25,
-        max_tokens=1200,
-        reasoning_effort="none",
-    )
-    parsed = extract_json_object(raw)
+    parsed = None
+    for attempt in range(2):
+        raw = await chat_105b(
+            [
+                {"role": "system", "content": "You are a senior curriculum architect. Output ONLY valid compact JSON."},
+                {"role": "user", "content": prompt if attempt == 0 else prompt + "\nCRITICAL: Strict valid JSON only, no markdown fences, escape backslashes."},
+            ],
+            temperature=0.25 if attempt == 0 else 0.1,
+            max_tokens=1600,
+            reasoning_effort="none",
+        )
+        try:
+            parsed = _extract_json_safe(raw)
+            if isinstance(parsed, dict) and parsed.get("modules"):
+                break
+        except Exception:
+            parsed = None
     if not isinstance(parsed, dict) or not parsed.get("modules"):
         raise RuntimeError("Could not generate course outline right now. Please try again.")
 
@@ -236,16 +275,21 @@ Return ONLY a valid JSON object:
 async def _persist_stack_update(stack: dict[str, Any]) -> None:
     slug = stack["slug"]
     _local_stack_path(slug).write_text(json.dumps(stack, ensure_ascii=False, indent=2), encoding="utf-8")
-    await db_patch(
+    await db_upsert(
         "kaushal_stacks",
-        {"slug": f"eq.{slug}"},
         {
+            "slug": slug,
+            "title": stack.get("title", slug),
+            "description": stack.get("description", ""),
+            "level": stack.get("level", "beginner"),
+            "language": stack.get("language", "en-IN"),
             "modules_json": {
                 "modules": stack.get("modules") or [],
                 "final_test": stack.get("final_test") or [],
                 "pass_mark": PASS_MARK,
-            }
+            },
         },
+        on_conflict="slug",
     )
 
 
@@ -269,7 +313,7 @@ async def get_or_generate_module(
         raise PermissionError(f"Complete Module {module_index} with at least {PASS_MARK}% first.")
 
     mod = modules[module_index]
-    if mod.get("loaded") and mod.get("theory") and mod.get("quiz"):
+    if mod.get("loaded") and mod.get("theory") and isinstance(mod.get("quiz"), list) and len(mod.get("quiz")) >= 1:
         return {"module": mod, "cached": True}
 
     lang_code = stack.get("language", "en-IN")
@@ -295,29 +339,32 @@ Return ONLY a valid JSON object:
 }}
 Rules: Exactly 3 quiz questions. answer_index must be 0, 1, 2, or 3.
 """
-    raw = await chat_105b(
-        [
-            {"role": "system", "content": "You are a concise technical educator. Output ONLY valid JSON."},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.25,
-        max_tokens=2200,
-        reasoning_effort="none",
-    )
-    parsed = extract_json_object(raw)
+    parsed = None
+    quiz: list[dict[str, Any]] = []
+    for attempt in range(3):
+        raw = await chat_105b(
+            [
+                {"role": "system", "content": "You are a concise technical educator. Output ONLY valid JSON. Escape all quotes and backslashes inside strings."},
+                {"role": "user", "content": prompt if attempt == 0 else prompt + "\nCRITICAL: Strict valid JSON ONLY with theory AND exactly 3 quiz MCQ objects. Escape quotes and backslashes properly."},
+            ],
+            temperature=0.25 if attempt == 0 else 0.12,
+            max_tokens=3200,
+            reasoning_effort="none",
+        )
+        try:
+            cand = _extract_json_safe(raw)
+            if isinstance(cand, dict) and cand.get("theory"):
+                cand_quiz = _normalize_quiz(cand.get("quiz"), max_q=4)
+                parsed = cand
+                quiz = cand_quiz
+                if len(quiz) >= 2:
+                    break
+        except Exception:
+            continue
     if not isinstance(parsed, dict) or not parsed.get("theory"):
         raise RuntimeError("Could not generate this module right now. Please try again.")
-
-    quiz = [
-        {
-            "question": str(q.get("question", "")).strip(),
-            "options": [str(o) for o in (q.get("options") or [])[:4]],
-            "answer_index": max(0, min(3, int(q.get("answer_index", 0) or 0))),
-            "explanation": str(q.get("explanation", "")).strip(),
-        }
-        for q in (parsed.get("quiz") or [])
-        if str(q.get("question", "")).strip() and len(q.get("options") or []) >= 2
-    ]
+    if not quiz:
+        raise RuntimeError("Module quiz could not be generated cleanly. Please tap Retry.")
 
     mod["theory"] = str(parsed.get("theory") or "").strip()
     mod["example"] = str(parsed.get("example") or "").strip()
@@ -356,29 +403,27 @@ Language: {lang_label} ({lang_code}).
 Return ONLY a valid JSON array:
 [{{"question":"...","options":["A","B","C","D"],"answer_index":0,"explanation":"Brief explanation."}}]
 """
-    raw = await chat_105b(
-        [
-            {"role": "system", "content": "Output ONLY a valid JSON array of 6 MCQ questions."},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.25,
-        max_tokens=2000,
-        reasoning_effort="none",
-    )
-    parsed = extract_json_object(raw)
+    parsed = None
+    for attempt in range(2):
+        raw = await chat_105b(
+            [
+                {"role": "system", "content": "Output ONLY a valid JSON array of 6 MCQ questions."},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.25 if attempt == 0 else 0.1,
+            max_tokens=2600,
+            reasoning_effort="none",
+        )
+        try:
+            parsed = _extract_json_safe(raw)
+            if isinstance(parsed, list) and parsed:
+                break
+        except Exception:
+            parsed = None
     if not isinstance(parsed, list) or not parsed:
         raise RuntimeError("Could not generate final test right now. Please try again.")
 
-    final_test = [
-        {
-            "question": str(q.get("question", "")).strip(),
-            "options": [str(o) for o in (q.get("options") or [])[:4]],
-            "answer_index": max(0, min(3, int(q.get("answer_index", 0) or 0))),
-            "explanation": str(q.get("explanation", "")).strip(),
-        }
-        for q in parsed[:6]
-        if str(q.get("question", "")).strip() and len(q.get("options") or []) >= 2
-    ]
+    final_test = _normalize_quiz(parsed, max_q=6)
     stack["final_test"] = final_test
     await _persist_stack_update(stack)
     return {"final_test": final_test, "cached": False}
@@ -386,6 +431,19 @@ Return ONLY a valid JSON array:
 
 async def get_user_progress(slug: str, user_id: Optional[str]) -> dict[str, Any]:
     ukey = user_id or "guest"
+    local_data: dict[str, Any] = {
+        "passed_modules": [],
+        "quiz_scores": {},
+        "quiz_answers": {},
+        "final_answers": [],
+        "final_test_score": None,
+    }
+    p = _local_progress_path(ukey, slug)
+    if p.exists():
+        try:
+            local_data.update(json.loads(p.read_text(encoding="utf-8")))
+        except Exception:
+            pass
     if user_id and user_id != "guest":
         rows = await db_select(
             "kaushal_progress",
@@ -393,28 +451,49 @@ async def get_user_progress(slug: str, user_id: Optional[str]) -> dict[str, Any]
         )
         if rows:
             r = rows[0]
-            return {
-                "passed_modules": r.get("passed_modules") or [],
-                "quiz_scores": r.get("quiz_scores") or {},
-                "final_test_score": r.get("final_test_score"),
+            raw_scores = dict(r.get("quiz_scores") or {})
+            # Extract cross-device synced answers stored under reserved keys in quiz_scores jsonb!
+            remote_answers = raw_scores.pop("__answers__", {}) if isinstance(raw_scores.get("__answers__"), dict) else {}
+            remote_final_ans = raw_scores.pop("__final_answers__", []) if isinstance(raw_scores.get("__final_answers__"), list) else []
+
+            passed = sorted(set([int(x) for x in (r.get("passed_modules") or [])] + [int(x) for x in (local_data.get("passed_modules") or [])]))
+            scores = {k: v for k, v in (local_data.get("quiz_scores") or {}).items() if not str(k).startswith("__")}
+            for k, v in raw_scores.items():
+                try:
+                    scores[str(k)] = max(int(scores.get(str(k), 0) or 0), int(v or 0))
+                except Exception:
+                    continue
+            merged_answers = dict(local_data.get("quiz_answers") or {})
+            merged_answers.update(remote_answers)
+            final_best = max(int(r.get("final_test_score") or 0), int(local_data.get("final_test_score") or 0)) or None
+            merged = {
+                "passed_modules": passed,
+                "quiz_scores": scores,
+                "quiz_answers": merged_answers,
+                "final_answers": remote_final_ans or local_data.get("final_answers") or [],
+                "final_test_score": final_best,
             }
-    p = _local_progress_path(ukey, slug)
-    if p.exists():
-        return json.loads(p.read_text(encoding="utf-8"))
-    return {"passed_modules": [], "quiz_scores": {}, "final_test_score": None}
+            p.write_text(json.dumps(merged, ensure_ascii=False, indent=2), encoding="utf-8")
+            return merged
+    return local_data
 
 
 async def _save_user_progress(slug: str, user_id: Optional[str], prog: dict[str, Any]) -> None:
     ukey = user_id or "guest"
     _local_progress_path(ukey, slug).write_text(json.dumps(prog, ensure_ascii=False, indent=2), encoding="utf-8")
     if user_id and user_id != "guest":
+        # Pack quiz_answers & final_answers inside quiz_scores jsonb so they sync cross-device without extra migration!
+        scores_payload = {k: v for k, v in (prog.get("quiz_scores") or {}).items() if not str(k).startswith("__")}
+        scores_payload["__answers__"] = prog.get("quiz_answers") or {}
+        if prog.get("final_answers"):
+            scores_payload["__final_answers__"] = prog.get("final_answers")
         await db_upsert(
             "kaushal_progress",
             {
                 "user_id": user_id,
                 "stack_slug": slug,
                 "passed_modules": prog["passed_modules"],
-                "quiz_scores": prog["quiz_scores"],
+                "quiz_scores": scores_payload,
                 "final_test_score": prog.get("final_test_score"),
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             },
@@ -466,12 +545,15 @@ async def submit_module_quiz(
         raise PermissionError(f"Complete Module {module_index} with at least {PASS_MARK}% first.")
 
     quiz = modules[module_index].get("quiz") or []
+    if not quiz:
+        raise ValueError("This module's quiz is missing — please reopen the module to regenerate it.")
     correct, score_pct, details = _score_mcq(quiz, answers)
     passed = score_pct >= PASS_MARK
 
     prog.setdefault("quiz_scores", {})[str(module_index)] = max(
         int(prog.get("quiz_scores", {}).get(str(module_index), 0) or 0), score_pct
     )
+    prog.setdefault("quiz_answers", {})[str(module_index)] = [int(a) for a in answers]
     if passed:
         passed_set.add(module_index)
         prog["passed_modules"] = sorted(passed_set)
@@ -511,6 +593,7 @@ async def submit_final_test(
     correct, score_pct, details = _score_mcq(questions, answers)
     passed = score_pct >= PASS_MARK
     prog["final_test_score"] = max(int(prog.get("final_test_score") or 0), score_pct)
+    prog["final_answers"] = [int(a) for a in answers]
     await _save_user_progress(slug, user_id, prog)
 
     cert = None

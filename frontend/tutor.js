@@ -1889,20 +1889,20 @@
         const rms = Math.sqrt(sq / timeData.length);
         mEnergy = mEnergy * 0.7 + Math.min(1, rms * 5) * 0.3;
         if (!mHasSpoken && rms < 0.045) mNoiseFloor = mNoiseFloor * 0.9 + rms * 0.1;
-        const startThr = Math.max(0.036, Math.min(0.11, mNoiseFloor * 2.9));
+        const startThr = Math.max(0.026, Math.min(0.09, mNoiseFloor * 2.4));
         if (!mHasSpoken) {
           if (rms > startThr) {
             mLoudFrames++;
-            if (mLoudFrames >= 6) {
+            if (mLoudFrames >= 3) {
               mHasSpoken = true; mSpeechStart = now;
               mPcm = mPreRoll.slice(); mPreRoll = [];
               statusText.textContent = "Hearing you…";
             }
           } else mLoudFrames = Math.max(0, mLoudFrames - 1);
         } else {
-          if (rms > Math.max(0.024, startThr * 0.68)) mSilenceStart = 0;
+          if (rms > Math.max(0.018, startThr * 0.65)) mSilenceStart = 0;
           else if (!mSilenceStart) mSilenceStart = now;
-          else if (now - mSilenceStart > 1550 && now - mSpeechStart > 650) { stopListening(false); return; }
+          else if (now - mSilenceStart > 900 && now - mSpeechStart > 450) { stopListening(false); return; }
           if (now - mSpeechStart > 26000) { stopListening(false); return; }
         }
         mVadRaf = requestAnimationFrame(vad);

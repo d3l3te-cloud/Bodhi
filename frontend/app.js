@@ -71,6 +71,8 @@
 
   // State
   let activeSpace = null;
+  let maybeShowSrcOnboard = () => {};
+  let dismissSrcOnboard = () => {};
   let activeTab = "chat";
   let summaryLength = "medium";
   let audioFormat = "brief";
@@ -79,6 +81,53 @@
   let quizCount = 5;
   let exportFormat = "html";
   let chosenAccent = "#f6b25e";
+  let hubFetchSeq = 0;
+  let openSpaceSeq = 0;
+
+  // Per-user local cache helpers (stale-while-revalidate for instant Pariksha loads)
+  function getCacheScope() {
+    try {
+      const tok = window.bodhiAuthToken?.() || "";
+      if (!tok) return "guest";
+      const parts = tok.split(".");
+      if (parts.length < 2) return "guest";
+      const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      const json = JSON.parse(atob(b64));
+      return json?.sub ? `u_${String(json.sub).slice(0, 18)}` : "guest";
+    } catch (_) {
+      return "guest";
+    }
+  }
+  function spacesListCacheKey() {
+    return `bodhi_spaces_list_${getCacheScope()}`;
+  }
+  function spaceDetailCacheKey(spaceId) {
+    return `bodhi_space_${getCacheScope()}_${spaceId}`;
+  }
+  function readCache(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function writeCache(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+  }
+  function removeCache(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch (_) {}
+  }
+  function setHubSync(visible, label = "Syncing…") {
+    const pill = $("hubSyncPill");
+    const txt = $("hubSyncText");
+    if (txt) txt.textContent = label;
+    pill?.classList.toggle("hidden", !visible);
+  }
   let toastTimer = null;
   let pendingConfirmAction = null;
   let flashState = { cards: [], idx: 0, flipped: false, grid: false };
@@ -118,6 +167,10 @@
     toastEl.classList.remove("hidden");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.add("hidden"), ms);
+  }
+
+  function withTok(url) {
+    return window.bodhiWithToken ? window.bodhiWithToken(url) : url;
   }
 
   function escapeHtml(s) {
@@ -237,10 +290,45 @@
 
     // Toggle sources rail (desktop collapse / mobile-tablet slide-out drawer)
     const isNarrow = () => window.matchMedia("(max-width: 960px)").matches;
+    const srcOnboardTip = $("srcOnboardTip");
+    dismissSrcOnboard = () => {
+      srcOnboardTip?.classList.add("hidden");
+      railToggleBtn?.classList.remove("src-spotlight");
+      try { localStorage.setItem("bodhi_src_tip_done", "1"); } catch (_) {}
+    };
+    maybeShowSrcOnboard = () => {
+      if (!srcOnboardTip || !activeSpace) return;
+      const done = (() => { try { return localStorage.getItem("bodhi_src_tip_done") === "1"; } catch (_) { return false; } })();
+      const hasSources = (activeSpace.sources || []).length > 0;
+      const shouldShow = isNarrow() && !done && !hasSources && !spaceStudio.classList.contains("drawer-open");
+      srcOnboardTip.classList.toggle("hidden", !shouldShow);
+      railToggleBtn?.classList.toggle("src-spotlight", shouldShow);
+      if (shouldShow && railToggleBtn) {
+        requestAnimationFrame(() => {
+          const r = railToggleBtn.getBoundingClientRect();
+          if (r.width > 0) {
+            const left = Math.max(10, Math.min(r.left - 8, window.innerWidth - 280));
+            srcOnboardTip.style.top = `${Math.round(r.bottom + 10)}px`;
+            srcOnboardTip.style.left = `${Math.round(left)}px`;
+            const arrow = srcOnboardTip.querySelector(".src-onboard-arrow");
+            if (arrow) {
+              const arrowLeft = Math.max(12, Math.min(r.left + r.width / 2 - left - 6, 220));
+              arrow.style.left = `${Math.round(arrowLeft)}px`;
+            }
+          }
+        });
+      }
+    };
+    $("srcOnboardGotItBtn")?.addEventListener("click", dismissSrcOnboard);
+    $("srcOnboardOpenBtn")?.addEventListener("click", () => {
+      dismissSrcOnboard();
+      setDrawerOpen(true);
+    });
     const setDrawerOpen = (open) => {
       spaceStudio.classList.toggle("drawer-open", open);
       $("railBackdrop")?.classList.toggle("hidden", !open);
       railToggleBtn.setAttribute("aria-expanded", String(open));
+      if (open) dismissSrcOnboard();
     };
     railToggleBtn.addEventListener("click", () => {
       if (isNarrow()) {
@@ -253,7 +341,13 @@
     $("railCloseBtn")?.addEventListener("click", () => setDrawerOpen(false));
     $("railBackdrop")?.addEventListener("click", () => setDrawerOpen(false));
     window.addEventListener("resize", () => {
-      if (!isNarrow()) setDrawerOpen(false);
+      if (!isNarrow()) {
+        setDrawerOpen(false);
+        srcOnboardTip?.classList.add("hidden");
+        railToggleBtn?.classList.remove("src-spotlight");
+      } else {
+        maybeShowSrcOnboard();
+      }
     });
     window.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
@@ -443,7 +537,12 @@
 
     await checkStatus();
     // Pre-fetch Spaces list quietly in background while showing the Landing Page
-    fetch("/api/spaces").catch(() => {});
+    fetch("/api/spaces")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.spaces)) writeCache(spacesListCacheKey(), d.spaces);
+      })
+      .catch(() => {});
   }
 
   async function checkStatus() {
@@ -467,19 +566,9 @@
     } catch (_) {}
   }
 
-  // ---- Spaces Hub ----
-  async function showHub() {
-    stopAudioPlayer();
-    activeSpace = null;
-    spaceCrumb.classList.add("hidden");
-    spaceStudio.classList.add("hidden");
-    spacesHub.classList.remove("hidden");
-    document.documentElement.style.setProperty("--space-accent", "#f6b25e");
-
-    const resp = await fetch("/api/spaces");
-    const list = (await resp.json()).spaces || [];
+  // ---- Spaces Hub (instant cache render + background sync + shimmer skeletons) ----
+  function renderSpaceCards(list) {
     hubSpaceCount.textContent = String(list.length);
-
     spacesGrid.innerHTML = "";
 
     // Always lead with "+ Create new Space"
@@ -526,6 +615,68 @@
     }
   }
 
+  function renderSpacesSkeleton() {
+    spacesGrid.innerHTML = "";
+    const newCard = document.createElement("div");
+    newCard.className = "space-card space-card-new";
+    newCard.innerHTML = `
+      <div class="new-plus">+</div>
+      <div style="font-family:var(--font-display);font-weight:600;">Create new Space</div>
+      <div class="muted-xs">Add PDFs, chat, audio & quizzes</div>
+    `;
+    newCard.addEventListener("click", openCreateSpaceModal);
+    spacesGrid.appendChild(newCard);
+
+    for (let i = 0; i < 3; i++) {
+      const sk = document.createElement("div");
+      sk.className = "space-card space-card-skeleton";
+      sk.setAttribute("aria-hidden", "true");
+      sk.innerHTML = `
+        <div class="sk-dot"></div>
+        <div class="sk-line sk-title"></div>
+        <div class="sk-line sk-desc"></div>
+        <div class="sk-line sk-meta"></div>
+      `;
+      spacesGrid.appendChild(sk);
+    }
+  }
+
+  async function showHub() {
+    stopAudioPlayer();
+    activeSpace = null;
+    spaceCrumb.classList.add("hidden");
+    spaceStudio.classList.add("hidden");
+    spacesHub.classList.remove("hidden");
+    document.documentElement.style.setProperty("--space-accent", "#f6b25e");
+
+    const seq = ++hubFetchSeq;
+    const cached = readCache(spacesListCacheKey());
+    if (Array.isArray(cached) && cached.length >= 0) {
+      renderSpaceCards(cached);
+      setHubSync(true, "Syncing…");
+    } else {
+      renderSpacesSkeleton();
+      setHubSync(true, "Loading Spaces…");
+    }
+
+    try {
+      const resp = await fetch("/api/spaces");
+      if (seq !== hubFetchSeq) return;
+      if (!resp.ok) throw new Error("Failed to load spaces");
+      const list = (await resp.json()).spaces || [];
+      writeCache(spacesListCacheKey(), list);
+      renderSpaceCards(list);
+      setHubSync(false);
+    } catch (_) {
+      if (seq !== hubFetchSeq) return;
+      if (!Array.isArray(cached)) {
+        renderSpaceCards([]);
+        toast("Couldn't fetch Spaces — check your connection.");
+      }
+      setHubSync(false);
+    }
+  }
+
   function openCreateSpaceModal() {
     newSpaceName.value = "";
     newSpaceDesc.value = "";
@@ -553,6 +704,11 @@
     confirmDesc.textContent = "This permanently removes the Space, its uploaded PDFs, chats, and saved audio episodes.";
     pendingConfirmAction = async () => {
       await fetch(`/api/spaces/${id}`, { method: "DELETE" });
+      removeCache(spaceDetailCacheKey(id));
+      const cached = readCache(spacesListCacheKey());
+      if (Array.isArray(cached)) {
+        writeCache(spacesListCacheKey(), cached.filter((s) => s.id !== id));
+      }
       toast(`Deleted "${name}"`);
       await showHub();
     };
@@ -591,19 +747,17 @@
     }
   }
 
-  // ---- Inside a Space ----
-  async function openSpace(spaceId) {
-    const resp = await fetch(`/api/spaces/${spaceId}`);
-    if (!resp.ok) { toast("Space not found"); return; }
-    activeSpace = await resp.json();
-
-    const accent = activeSpace.accent || "#f6b25e";
+  // ---- Inside a Space (instant cache hydrate + background sync) ----
+  function hydrateSpace(sp, isSyncing = false) {
+    activeSpace = sp;
+    const accent = sp.accent || "#f6b25e";
     document.documentElement.style.setProperty("--space-accent", accent);
     crumbDot.style.background = accent;
-    crumbTitle.textContent = activeSpace.name;
-    activeSpaceName.textContent = activeSpace.name;
-    activeSpaceDesc.textContent = activeSpace.description || "Multi-source learning studio";
-    outputLang.value = activeSpace.default_language || "en-IN";
+    crumbTitle.textContent = sp.name;
+    activeSpaceName.textContent = sp.name;
+    const baseDesc = sp.description || "Multi-source learning studio";
+    activeSpaceDesc.textContent = isSyncing ? `${baseDesc} · Syncing…` : baseDesc;
+    outputLang.value = sp.default_language || "en-IN";
 
     spaceCrumb.classList.remove("hidden");
     spacesHub.classList.add("hidden");
@@ -611,8 +765,56 @@
     clearChatBtn.classList.toggle("hidden", activeTab !== "chat");
 
     renderSourcesList();
-    renderChatHistory(activeSpace.chat_history || []);
-    renderCachedArtifacts(activeSpace.artifacts || {});
+    renderChatHistory(sp.chat_history || []);
+    renderCachedArtifacts(sp.artifacts || {});
+    maybeShowSrcOnboard();
+    window.bodhiExamMode?.setSpace(sp);
+    window.bodhiSyncExports = (exports) => {
+      if (activeSpace) {
+        activeSpace.artifacts = activeSpace.artifacts || {};
+        activeSpace.artifacts.exports = exports || [];
+        renderExports();
+      }
+    };
+  }
+
+  async function openSpace(spaceId) {
+    const seq = ++openSpaceSeq;
+    const cached = readCache(spaceDetailCacheKey(spaceId));
+    if (cached && cached.id === spaceId) {
+      hydrateSpace(cached, true);
+    } else {
+      // Show studio immediately with a crisp loading state so clicks always feel responsive
+      spaceCrumb.classList.remove("hidden");
+      spacesHub.classList.add("hidden");
+      spaceStudio.classList.remove("hidden");
+      activeSpaceName.textContent = "Loading Space…";
+      activeSpaceDesc.textContent = "Fetching sources & history…";
+      chatMessages.innerHTML = `<div class="space-loading-state"><span class="hub-sync-dot"></span><span>Opening Space…</span></div>`;
+    }
+
+    try {
+      const resp = await fetch(`/api/spaces/${spaceId}`);
+      if (seq !== openSpaceSeq) return;
+      if (!resp.ok) {
+        if (!cached) {
+          toast("Space not found");
+          showHub();
+        }
+        return;
+      }
+      const fresh = await resp.json();
+      writeCache(spaceDetailCacheKey(spaceId), fresh);
+      hydrateSpace(fresh, false);
+    } catch (_) {
+      if (seq !== openSpaceSeq) return;
+      if (cached) {
+        activeSpaceDesc.textContent = cached.description || "Multi-source learning studio";
+      } else {
+        toast("Couldn't open Space — check your connection.");
+        showHub();
+      }
+    }
   }
 
   function renderSourcesList() {
@@ -620,11 +822,13 @@
     const enabledCount = sources.filter((s) => s.enabled !== false).length;
     sourceCount.textContent = String(sources.length);
     selectedCountLabel.textContent = `${enabledCount} of ${sources.length} selected`;
+    window.bodhiExamMode?.refreshSourceBadge(activeSpace);
 
     if (!sources.length) {
       sourceList.innerHTML = `<div class="empty-rail">Add one or more PDFs to this Space to start learning.</div>`;
       return;
     }
+    if (typeof dismissSrcOnboard === "function") dismissSrcOnboard();
 
     sourceList.innerHTML = "";
     for (const s of sources) {
@@ -707,8 +911,9 @@
     textModalTitle.textContent = data.filename;
     textModalBody.textContent = data.text;
     if (data.has_pdf && data.pdf_url) {
-      viewerPdfFrame.src = data.pdf_url;
-      viewerOpenNewTab.href = data.pdf_url;
+      const authedPdf = withTok(data.pdf_url);
+      viewerPdfFrame.src = authedPdf;
+      viewerOpenNewTab.href = authedPdf;
       viewerOpenNewTab.classList.remove("hidden");
       viewerPdfTab.classList.remove("hidden");
       setViewerMode("pdf");
@@ -864,8 +1069,9 @@
 
   function openExportPreview(item) {
     textModalTitle.textContent = item.title || "Preview";
-    viewerPdfFrame.src = item.preview_url;
-    viewerOpenNewTab.href = item.preview_url;
+    const authedPreview = withTok(item.preview_url);
+    viewerPdfFrame.src = authedPreview;
+    viewerOpenNewTab.href = authedPreview;
     viewerOpenNewTab.classList.remove("hidden");
     viewerPdfTab.classList.add("hidden");
     viewerTextTab.classList.add("hidden");
@@ -1326,7 +1532,7 @@
 
     // Wire audio element & visualizer
     stopAudioPlayer();
-    audioEl = new Audio(ep.url);
+    audioEl = new Audio(withTok(ep.url));
     audioEl.crossOrigin = "anonymous";
     audioEl.playbackRate = playbackSpeed;
 
@@ -1764,7 +1970,7 @@
         </div>
         <div class="exp-actions">
           ${canPreview ? `<button class="ghost-btn" data-preview="1">Preview</button>` : ""}
-          <a class="ghost-btn" href="${escapeHtml(item.download_url)}" download="${escapeHtml(item.stored_name)}">Download</a>
+          <a class="ghost-btn" href="${escapeHtml(withTok(item.download_url))}" download="${escapeHtml(item.stored_name)}">Download</a>
           <button class="ep-del" data-del="1" title="Delete file">×</button>
         </div>`;
       row.querySelector("[data-preview]")?.addEventListener("click", () => openExportPreview(item));
@@ -2076,22 +2282,22 @@
         if (!vHasSpoken && rms < 0.045) {
           vNoiseFloor = vNoiseFloor * 0.9 + rms * 0.1;
         }
-        // Wait 250ms before allowing auto-trigger to avoid speaker-tail self-trigger
-        if (now - listenStart < 250) {
+        // Wait 140ms before allowing auto-trigger to avoid speaker-tail self-trigger
+        if (now - listenStart < 140) {
           vVadRaf = requestAnimationFrame(vadTick);
           return;
         }
 
-        const startThreshold = Math.max(0.036, Math.min(0.11, vNoiseFloor * 2.9));
-        const holdThreshold = Math.max(0.024, startThreshold * 0.68);
+        const startThreshold = Math.max(0.026, Math.min(0.09, vNoiseFloor * 2.4));
+        const holdThreshold = Math.max(0.018, startThreshold * 0.65);
 
         if (!vHasSpoken) {
           if (rms > startThreshold) {
             vLoudFrames++;
-            if (vLoudFrames >= 6) {
+            if (vLoudFrames >= 3) {
               vHasSpoken = true;
               vSpeechStart = now;
-              vSpeechActiveMs = dt * 6;
+              vSpeechActiveMs = dt * 3;
               // Move pre-roll buffer into the live capture so no syllable is clipped
               vPcmChunks = vPreRollChunks.slice();
               vPreRollChunks = [];
@@ -2108,7 +2314,7 @@
             vSilenceStart = 0;
           } else {
             if (!vSilenceStart) vSilenceStart = now;
-            else if (now - vSilenceStart > 1650 && now - vSpeechStart > 700) {
+            else if (now - vSilenceStart > 900 && now - vSpeechStart > 450) {
               stopListeningTurn(false);
               return;
             }
