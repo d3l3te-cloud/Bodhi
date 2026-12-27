@@ -269,9 +269,11 @@ async def chat_105b(
 
 def extract_json_object(raw: str) -> Any:
     text = raw.strip()
-    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
-    if fence:
-        text = fence.group(1).strip()
+    # ONLY strip an outer ```json ... ``` wrapper — NEVER match inner code fences inside JSON strings!
+    if text.startswith("```"):
+        fence = re.match(r"^```(?:json)?\s*([\s\S]*?)\s*```$", text, re.IGNORECASE)
+        if fence:
+            text = fence.group(1).strip()
     first_brace = text.find("{")
     first_bracket = text.find("[")
     if first_bracket != -1 and (first_brace == -1 or first_bracket < first_brace):

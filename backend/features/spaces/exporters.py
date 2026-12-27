@@ -12,10 +12,18 @@ from __future__ import annotations
 import csv
 import html
 import io
+import logging
+import os
 import re
-from typing import Any
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Any, Optional
 
 from markdown_it import MarkdownIt
+
+logger = logging.getLogger("bodhi.exporters")
 
 _md = MarkdownIt("commonmark", {"html": False, "breaks": True}).enable("table")
 
@@ -211,10 +219,27 @@ def build_html_document(title: str, subtitle: str, md_content: str, language: st
       background: var(--math-bg); border: 1px solid var(--border); border-radius: 12px; text-align: center;
     }}
     footer {{ text-align: center; margin-top: 26px; font-size: 12px; color: var(--muted); }}
+    @page {{ size: A4; margin: 14mm 15mm; }}
     @media print {{
-      body {{ background: #fff; color: #111; padding: 0; }}
-      .toolbar {{ display: none; }}
-      .card {{ box-shadow: none; border: none; padding: 10px; }}
+      body {{ background: #fff !important; color: #181512 !important; padding: 0 !important; }}
+      .wrap {{ max-width: none !important; }}
+      .toolbar, footer {{ display: none !important; }}
+      .card {{ box-shadow: none !important; border: none !important; padding: 4px 2px !important; background: #fff !important; }}
+      .doc-sub {{ color: #57534e !important; border-bottom-color: #e4ddd2 !important; }}
+      .brand {{ color: #181512 !important; }}
+      mjx-container[display="true"] {{
+        background: transparent !important; border: none !important;
+        padding: 4px 0 !important; margin: 8px 0 8px 12px !important;
+        overflow: visible !important; overflow-x: visible !important;
+        max-width: 100% !important; text-align: left !important;
+        font-size: 92% !important;
+        break-inside: avoid; page-break-inside: avoid;
+      }}
+      mjx-container {{ overflow: visible !important; max-width: 100% !important; }}
+      mjx-math {{ white-space: normal !important; }}
+      table, blockquote, pre {{ break-inside: avoid; page-break-inside: avoid; }}
+      h2, h3, h4 {{ break-after: avoid; page-break-after: avoid; color: #b45309 !important; }}
+      th {{ background: #fdf2e3 !important; color: #92400e !important; }}
     }}
   </style>
 </head>
@@ -240,12 +265,74 @@ def build_html_document(title: str, subtitle: str, md_content: str, language: st
 
 
 # ---------------------------------------------------------------------------
-# 2. PDF Document (.pdf) via PyMuPDF Story (pure native HTML+CSS -> PDF!)
+# 2. PDF Document (.pdf) — REAL MathJax 3 vector PDF via headless Chrome/Edge
+#    (with automatic PyMuPDF Story fallback if no browser binary is installed)
 # ---------------------------------------------------------------------------
-def build_pdf_document(title: str, subtitle: str, md_content: str) -> bytes:
+def _find_headless_browser() -> Optional[str]:
+    candidates = [
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        shutil.which("google-chrome"),
+        shutil.which("chromium"),
+        shutil.which("chromium-browser"),
+        shutil.which("msedge"),
+    ]
+    for path in candidates:
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
+def render_html_to_pdf_bytes(html_bytes: bytes, timeout_sec: int = 35) -> Optional[bytes]:
+    """Render MathJax-enabled HTML to a crisp A4 vector PDF using headless Chrome/Edge."""
+    browser = _find_headless_browser()
+    if not browser:
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="bodhi_pdf_") as tmp:
+            html_path = Path(tmp) / "doc.html"
+            pdf_path = Path(tmp) / "out.pdf"
+            html_path.write_bytes(html_bytes)
+            file_url = html_path.resolve().as_uri()
+            cmd = [
+                browser,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--no-pdf-header-footer",
+                "--virtual-time-budget=9000",
+                "--run-all-compositor-stages-before-draw",
+                f"--print-to-pdf={pdf_path}",
+                file_url,
+            ]
+            proc = subprocess.run(cmd, capture_output=True, timeout=timeout_sec)
+            if pdf_path.exists() and pdf_path.stat().st_size > 1000:
+                data = pdf_path.read_bytes()
+                if data[:4] == b"%PDF":
+                    return data
+            logger.warning("Headless PDF returned rc=%s size=%s", proc.returncode, pdf_path.stat().st_size if pdf_path.exists() else 0)
+    except Exception as exc:
+        logger.warning("Headless MathJax PDF failed (%s); falling back to PyMuPDF.", exc)
+    return None
+
+
+def build_pdf_document(title: str, subtitle: str, md_content: str, language: str = "en-IN") -> bytes:
+    # Primary: render exact MathJax 3 HTML -> publication-grade PDF via headless Chrome/Edge!
+    try:
+        mjx_html = build_html_document(title, subtitle, md_content, language=language)
+        # Ensure print starts in light theme with clean paper colors
+        mjx_pdf = render_html_to_pdf_bytes(mjx_html)
+        if mjx_pdf:
+            return mjx_pdf
+    except Exception as exc:
+        logger.warning("MathJax PDF wrapper warning (%s); using PyMuPDF fallback.", exc)
+
     import fitz
 
-    # Clean LaTeX into crisp readable Unicode so PDF never prints raw \text{} or \mid!
+    # Fallback: clean Unicode PyMuPDF Story
     pretty_md = _clean_md_for_static_doc(md_content or "")
     body_html = _md.render(pretty_md)
 

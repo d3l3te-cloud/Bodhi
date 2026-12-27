@@ -32,7 +32,7 @@
     };
   </script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
-  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261227e" />
 </head>
 <body>
   <!-- Global Top Navigation -->
@@ -199,6 +199,7 @@
         <div class="hub-section-head">
           <span>Your Spaces</span>
           <span class="count-pill" id="hubSpaceCount">0</span>
+          <span class="hub-sync-pill hidden" id="hubSyncPill"><span class="hub-sync-dot"></span><span id="hubSyncText">Syncing…</span></span>
         </div>
 
         <div class="spaces-grid" id="spacesGrid"></div>
@@ -267,6 +268,15 @@
               <span class="ws-doc-name" id="activeSpaceName">Space</span>
             </div>
             <span class="ws-doc-meta" id="activeSpaceDesc">Multi-source learning studio</span>
+            <div class="src-onboard-tip hidden" id="srcOnboardTip" role="dialog" aria-live="polite" aria-label="Add source tutorial">
+              <div class="src-onboard-arrow" aria-hidden="true"></div>
+              <div class="src-onboard-title">Add your sources here</div>
+              <p class="src-onboard-text">Tap <strong>◧</strong> to open Sources and upload PDFs for this Space.</p>
+              <div class="src-onboard-actions">
+                <button type="button" class="src-onboard-open" id="srcOnboardOpenBtn">Open Sources</button>
+                <button type="button" class="src-onboard-gotit" id="srcOnboardGotItBtn">Got it</button>
+              </div>
+            </div>
           </div>
           <div class="ws-controls">
             <label class="lang-control">
@@ -291,6 +301,7 @@
         <!-- Tool Tabs -->
         <div class="tool-tabs">
           <button class="tool-tab active" data-tab="chat">Chat</button>
+          <button class="tool-tab" data-tab="exam">Exam Mode</button>
           <button class="tool-tab" data-tab="summary">Summary</button>
           <button class="tool-tab" data-tab="audio">Audio Studio</button>
           <button class="tool-tab" data-tab="flashcards">Flashcards</button>
@@ -436,6 +447,101 @@
           </div>
           <div class="panel-body" id="exportBody"></div>
         </div>
+
+        <!-- TAB 8: EXAM MODE (AI Study Buddy — works WITH or WITHOUT PDFs!) -->
+        <div class="tab-panel" id="panel-exam">
+          <div class="audio-config exm-setup">
+            <div class="exm-setup-top">
+              <div class="seg-group" id="examTaskGroup">
+                <button class="seg active" data-val="explain">Explain</button>
+                <button class="seg" data-val="formulas">Formulas</button>
+                <button class="seg" data-val="summary">Revision</button>
+                <button class="seg" data-val="quiz">Quiz</button>
+                <button class="seg" data-val="paper">Sample Paper</button>
+              </div>
+              <span class="tag-pill amber" id="examSourceBadge">Topic / Syllabus only · No PDF needed</span>
+            </div>
+
+            <textarea id="examTopicInput" class="exm-textarea" rows="2" placeholder="Topic, syllabus, or full paper prompt (e.g. '40 marks, 60 mins paper on Electrostatics with 5 MCQs, 4 numericals &amp; 2 long questions')…" maxlength="6000"></textarea>
+
+            <div class="exm-options-row">
+              <div class="cfg-block">
+                <span class="cfg-label">Difficulty</span>
+                <select id="examDiffSelect" class="mini-select" style="padding:6px 10px;">
+                  <option value="mixed" selected>Balanced</option>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+              </div>
+
+              <div id="examQuizOpts" class="exm-sub-opts hidden">
+                <div class="cfg-block">
+                  <span class="cfg-label">Questions</span>
+                  <select id="examQuizCountSelect" class="mini-select" style="padding:6px 10px;">
+                    <option value="5">5 MCQs</option>
+                    <option value="6" selected>6 MCQs</option>
+                    <option value="8">8 MCQs</option>
+                    <option value="10">10 MCQs</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="examPaperOpts" class="exm-sub-opts hidden">
+                <div class="cfg-block">
+                  <span class="cfg-label">Full Marks</span>
+                  <input type="number" id="examMarksSelect" class="mini-select exm-num-input" min="5" max="500" value="50" aria-label="Full Marks" />
+                </div>
+                <div class="cfg-block">
+                  <span class="cfg-label">Time / Duration</span>
+                  <input type="text" id="examDurationSelect" class="mini-select exm-dur-input" value="90 mins" placeholder="e.g. 1 hr 15 mins" maxlength="60" aria-label="Duration" />
+                </div>
+                <div class="cfg-block">
+                  <span class="cfg-label">Pattern Style</span>
+                  <select id="examSimSelect" class="mini-select" style="padding:6px 10px;">
+                    <option value="same_pattern_new_questions" selected>Same Pattern, New Qs</option>
+                    <option value="same_topics_similar">Close to Reference</option>
+                    <option value="mixed_variation">Balanced Mix</option>
+                  </select>
+                </div>
+                <label class="hz-check" style="margin-top:14px;">
+                  <input type="checkbox" id="examIncludeAnswers" checked />
+                  <span>Answer Key</span>
+                </label>
+                <div class="exm-qtypes-wrap">
+                  <span class="cfg-label">Question Types (optional — or write in prompt!)</span>
+                  <div class="exm-qtypes" id="examQTypes">
+                    <button type="button" class="p-chip exm-qt" data-qt="MCQ">MCQ</button>
+                    <button type="button" class="p-chip exm-qt" data-qt="Short Answer">Short</button>
+                    <button type="button" class="p-chip exm-qt" data-qt="Long Answer">Long</button>
+                    <button type="button" class="p-chip exm-qt" data-qt="Numerical Problems">Numericals</button>
+                    <button type="button" class="p-chip exm-qt" data-qt="Derivations / Proofs">Derivations</button>
+                    <button type="button" class="p-chip exm-qt" data-qt="Case Study">Case Study</button>
+                    <button type="button" class="p-chip exm-qt" data-qt="True/False">True/False</button>
+                    <button type="button" class="p-chip exm-qt" data-qt="Fill in the Blanks">Fill Blanks</button>
+                    <button type="button" class="p-chip exm-qt" data-qt="Coding / Algorithm">Coding</button>
+                  </div>
+                </div>
+                <input type="text" id="examPatternInput" class="focus-input wide" placeholder="Optional paper blueprint (e.g. Sec A: 5×1 MCQs, Sec B: 5×3 short, Sec C: 2×5 long — prompt values override defaults!)" maxlength="1500" />
+              </div>
+
+              <button class="btn-amber exm-gen-btn" id="examGenerateBtn">Explain Easily</button>
+            </div>
+
+            <div class="exm-starter-row">
+              <span class="muted-xs">Try:</span>
+              <button class="p-chip exm-starter" data-topic="Class 12 Physics — Electrostatics & Gauss Law" data-task="explain">Electrostatics</button>
+              <button class="p-chip exm-starter" data-topic="GATE Operating Systems — Deadlocks & CPU Scheduling" data-task="paper">GATE OS Paper</button>
+              <button class="p-chip exm-starter" data-topic="Calculus — Derivatives, Chain Rule & Integration" data-task="formulas">Calculus Formulas</button>
+              <button class="p-chip exm-starter" data-topic="Data Structures — Trees, Heaps & Graphs" data-task="quiz">DSA Quiz</button>
+            </div>
+          </div>
+
+          <div class="panel-body exm-body">
+            <div id="examActiveSlot"></div>
+            <div id="examLibrarySlot"></div>
+          </div>
+        </div>
       </main>
     </div>
   </section>
@@ -577,7 +683,7 @@
           </div>
           <div>
             <h1><span class="deva-accent-teal">कौशल</span> Kaushal</h1>
-            <p class="hub-sub">Pick a tech stack, complete modules with 70%+ quizzes, pass the final test &amp; earn a basics certificate. Generated stacks are cached so repeat requests use 0 extra tokens.</p>
+            <p class="hub-sub">Pick a tech stack, complete modules with 70%+ quizzes, pass the final test &amp; earn a basics certificate.</p>
           </div>
           <button class="ghost-btn section-pill" id="kaushalBackBtn">← Home</button>
         </div>
@@ -600,9 +706,9 @@
           </div>
         </div>
 
-        <!-- Cached / Already Generated Stacks (0 tokens!) -->
+        <!-- Saved Skill Stacks -->
         <div id="kaushalLibraryWrap">
-          <div class="hub-section-head"><span>Saved &amp; Cached Stacks</span><span class="count-pill" id="kaushalCacheCount">0</span></div>
+          <div class="hub-section-head"><span>Saved Skill Stacks</span><span class="count-pill" id="kaushalCacheCount">0</span></div>
           <div class="cached-grid" id="kaushalCachedGrid"></div>
         </div>
 
@@ -610,7 +716,7 @@
         <div class="hidden" id="kaushalCourseView">
           <div class="course-top-bar">
             <div>
-              <span class="tag-pill teal" id="kCacheBadge">Cached · 0 tokens</span>
+              <span class="tag-pill teal" id="kCacheBadge">Saved Course</span>
               <h2 id="kCourseTitle" style="margin-top:6px;">Course</h2>
               <p class="muted-sm" id="kCourseDesc"></p>
             </div>
@@ -846,11 +952,68 @@
     </div>
   </div>
 
+  <!-- Floating "Ask Bodhi" selection action chip (appears when selecting text) -->
+  <button type="button" class="ask-bodhi-pill hidden" id="askBodhiPill" aria-label="Ask Bodhi about selected text">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+      <path d="M12 17h.01"/>
+    </svg>
+    <span>Ask Bodhi</span>
+  </button>
+
+  <!-- Instant Doubt Solver FAB + Slide-Out Drawer (floating/draggable outside Pariksha; hidden FAB inside Pariksha) -->
+  <button class="doubt-fab" id="doubtFab" title="Drag to move · Tap to ask a doubt" aria-label="Open Doubt Solver">
+    <span>?</span>
+    <span class="doubt-fab-lbl">Doubt</span>
+  </button>
+  <aside class="doubt-drawer hidden" id="doubtDrawer" aria-label="Instant Doubt Solver">
+    <div class="doubt-head" id="doubtDragHandle" title="Drag to move window">
+      <div>
+        <strong>Quick Doubt Solver</strong>
+        <div class="doubt-ctx hidden" id="doubtCtxLbl"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <select id="doubtLangSelect" class="mini-select" style="padding:4px 8px;font-size:11.5px;" aria-label="Doubt language">
+          <option value="auto" selected>Auto</option>
+          <option value="en-IN">English</option>
+          <option value="hi-IN">हिन्दी</option>
+          <option value="bn-IN">বাংলা</option>
+          <option value="ta-IN">தமிழ்</option>
+          <option value="te-IN">తెలుగు</option>
+          <option value="mr-IN">मराठी</option>
+          <option value="gu-IN">ગુજરાતી</option>
+          <option value="kn-IN">ಕನ್ನಡ</option>
+          <option value="ml-IN">മലയാളം</option>
+          <option value="pa-IN">ਪੰਜਾਬੀ</option>
+          <option value="od-IN">ଓଡ଼ିଆ</option>
+        </select>
+        <button class="ghost-btn" id="doubtCloseBtn" aria-label="Close doubt solver">×</button>
+      </div>
+    </div>
+    <div class="doubt-messages" id="doubtMessages">
+      <div class="doubt-empty">Stuck on a term like <em>“stack”</em> or a formula? Select text or ask by <strong>voice / text</strong> without losing your current page!</div>
+    </div>
+    <div class="doubt-composer">
+      <button class="doubt-mic-btn" id="doubtMicBtn" title="Ask by voice" aria-label="Ask doubt by voice">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+      </button>
+      <input type="text" id="doubtInput" placeholder="Ask any quick doubt…" maxlength="600" />
+      <button class="btn-amber" id="doubtSendBtn" style="padding:7px 13px;">Ask</button>
+    </div>
+  </aside>
+
   <div class="toast hidden" id="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/static/app.js"></script>
-  <script src="/static/modules.js"></script>
-  <script src="/static/tutor.js"></script>
+  <script src="/static/app.js?v=20261227e"></script>
+  <script src="/static/modules.js?v=20261227e"></script>
+  <script src="/static/exam_mode.js?v=20261227"></script>
+  <script src="/static/doubt.js?v=20261227c"></script>
+  <script src="/static/tutor.js?v=20261227e"></script>
 </body>
 </html>
