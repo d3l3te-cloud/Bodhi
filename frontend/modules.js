@@ -120,6 +120,7 @@
           };
           authBtn.querySelector(".avatar-dot").textContent = currentUser.name.charAt(0).toUpperCase();
           authBtn.querySelector("span:last-child").textContent = currentUser.name.split(" ")[0];
+          if ($("homeGreetingName")) $("homeGreetingName").textContent = currentUser.name.split(" ")[0];
           msgEl.innerHTML = `Signed in as <strong>${esc(currentUser.name)}</strong> (${esc(currentUser.email)}). Progress &amp; certificates sync to Supabase.`;
           signInBtn.classList.add("hidden");
           signOutBtn?.classList.remove("hidden");
@@ -133,6 +134,7 @@
           currentUser = { id: "guest", name: "Guest Learner", email: "", avatar_url: "" };
           authBtn.querySelector(".avatar-dot").textContent = "G";
           authBtn.querySelector("span:last-child").textContent = "Sign in";
+          if ($("homeGreetingName")) $("homeGreetingName").textContent = "Learner";
           msgEl.textContent = "Google sign-in is required to access Bodhi and save your progress.";
           signInBtn.classList.remove("hidden");
           signInBtn.disabled = false;
@@ -165,6 +167,39 @@
   let kProgress = { passed_modules: [], quiz_scores: {}, final_test_score: null };
   let kActiveIdx = 0; // 0..N-1 for modules, "final" for final test
 
+  function shortStackDesc(desc) {
+    let s = String(desc || "").trim();
+    s = s.replace(/^this course (?:introduces|equips|teaches|helps|covers|guides)\s+(?:beginners|learners|students|you)\s+(?:to|with)?\s*/i, "");
+    if (!s) return "Hands-on modules, practice tasks & certificate.";
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function updateResumeStrip(stacks) {
+    const titleEl = $("resumeTitle");
+    const barWrap = $("resumeBarWrap");
+    const barFill = $("resumeBarFill");
+    const metaEl = $("resumeMeta");
+    const btnEl = $("resumeBtn");
+    if (!titleEl || !btnEl || !stacks || !stacks.length) return;
+    const top = stacks[0];
+    const total = Number(top.module_count || 5);
+    let doneCount = 0;
+    try {
+      const saved = JSON.parse(localStorage.getItem(`bodhi_k_prog_${top.slug}`) || "null");
+      if (saved && Array.isArray(saved.passed_modules)) doneCount = saved.passed_modules.length;
+    } catch (_) {}
+    const pct = Math.min(100, Math.round((doneCount / Math.max(1, total)) * 100));
+    titleEl.textContent = `${top.title} (${top.level || "Beginner"})`;
+    barWrap?.classList.remove("hidden");
+    if (barFill) barFill.style.width = `${pct}%`;
+    if (metaEl) metaEl.textContent = `${doneCount} of ${total} modules completed`;
+    btnEl.textContent = doneCount > 0 ? "Resume →" : "Start →";
+    btnEl.onclick = () => {
+      window.bodhiSwitchMode?.("kaushal");
+      openKaushalStack(top.slug);
+    };
+  }
+
   async function loadKaushalLibrary() {
     const grid = $("kaushalCachedGrid");
     const countEl = $("kaushalCacheCount");
@@ -173,22 +208,38 @@
       const data = await (await fetch("/api/kaushal/stacks", { headers: authHeaders() })).json();
       const stacks = data.stacks || [];
       countEl.textContent = String(stacks.length);
+      updateResumeStrip(stacks);
       if (!stacks.length) {
-        grid.innerHTML = `<div class="muted-sm">No cached stacks yet. Pick one above to generate the first course!</div>`;
+        grid.innerHTML = `<div class="muted-sm">No saved stacks yet. Pick one above to build your first course.</div>`;
         return;
       }
       grid.innerHTML = stacks
-        .map(
-          (s) => `
-        <button class="cached-card" data-slug="${esc(s.slug)}">
+        .map((s) => {
+          const total = Number(s.module_count || 5);
+          const mins = total * 8;
+          let doneCount = 0;
+          try {
+            const saved = JSON.parse(localStorage.getItem(`bodhi_k_prog_${s.slug}`) || "null");
+            if (saved && Array.isArray(saved.passed_modules)) doneCount = saved.passed_modules.length;
+          } catch (_) {}
+          const pct = Math.min(100, Math.round((doneCount / Math.max(1, total)) * 100));
+          return `
+        <button class="cached-card k-stack-card" data-slug="${esc(s.slug)}">
           <div class="cached-card-top">
-            <span class="tag-pill teal">${esc(s.level)}</span>
-            <span class="muted-xs">${s.module_count} modules</span>
+            <span class="tag-pill indigo">${esc(s.level)}</span>
+            <span class="muted-xs">${total} modules · ~${mins} min</span>
           </div>
           <h4>${esc(s.title)}</h4>
-          <p class="muted-xs">${esc(s.description || "Structured modules, quizzes & certificate")}</p>
-        </button>`
-        )
+          <p class="k-card-desc">${esc(shortStackDesc(s.description))}</p>
+          <div class="k-card-prog-wrap">
+            <div class="k-card-prog-bar"><div class="k-card-prog-fill" style="width:${pct}%"></div></div>
+            <div class="k-card-foot">
+              <span class="muted-xs">${doneCount} of ${total} modules completed</span>
+              <span class="k-card-cta">${doneCount > 0 ? "Continue →" : "Start →"}</span>
+            </div>
+          </div>
+        </button>`;
+        })
         .join("");
       grid.querySelectorAll(".cached-card").forEach((btn) => {
         btn.addEventListener("click", () => openKaushalStack(btn.dataset.slug));
@@ -686,25 +737,32 @@
   }
 
   function buildFlowchartHtml(guide) {
-    const flow = guide.flowchart || [];
+    const flow = (guide.flowchart || []).filter((n) => n.kind === "step");
     if (!flow.length) return "";
     return `
-      <div class="flowchart-wrap">
-        <div class="flowchart-head">Stepwise Flowchart <span class="muted-xs">(click any step to jump)</span></div>
+      <aside class="flowchart-wrap" aria-label="Step checklist">
+        <div class="flowchart-head">Steps Checklist</div>
         <div class="flowchart-strip">
           ${flow
-            .map((node, i) => {
-              const cls = node.kind === "start" ? "start" : node.kind === "end" ? "end" : "step";
-              const arrow = i < flow.length - 1 ? `<span class="flow-arrow" aria-hidden="true">→</span>` : "";
-              const targetAttr = node.step_number ? `data-jump-step="${node.step_number}"` : "";
-              return `<button type="button" class="flow-node ${cls}" ${targetAttr}>
-                <strong>${esc(node.label)}</strong>
-                ${node.note ? `<small>${esc(node.note)}</small>` : ""}
-              </button>${arrow}`;
-            })
+            .map(
+              (node) => `
+            <div class="flow-node" data-jump-step="${node.step_number}">
+              <input type="checkbox" class="flow-check" data-flow-step="${node.step_number}" aria-label="Mark step ${node.step_number} complete" />
+              <span class="flow-num">${node.step_number}</span>
+              <span class="flow-lbl">${esc(node.label)}</span>
+            </div>`
+            )
             .join("")}
         </div>
-      </div>`;
+      </aside>`;
+  }
+
+  function grihaCategoryTag(g) {
+    if (g.task_type === "recipe") return "Kitchen";
+    if (g.task_type === "repair") return "Appliances";
+    const t = String(g.title || "").toLowerCase();
+    if (t.includes("desk") || t.includes("fold") || t.includes("clean")) return "Home & Desk";
+    return "Everyday Skill";
   }
 
   async function loadGrihaLibrary() {
@@ -722,8 +780,7 @@
           (g) => `
         <button class="cached-card" data-slug="${esc(g.slug)}">
           <div class="cached-card-top">
-            <span class="tag-pill ${g.reviewed ? "amber" : "teal"}">${g.reviewed ? "Reviewed" : "Cached"}</span>
-            <span class="muted-xs">${esc(g.task_type)}</span>
+            <span class="tag-pill sage">${esc(grihaCategoryTag(g))}</span>
           </div>
           <h4>${esc(g.title)}</h4>
         </button>`
@@ -836,28 +893,29 @@
             <div class="items-pills">${items.map((x) => `<span class="item-pill">${esc(x)}</span>`).join("")}</div>
           </div>` : ""}
 
-        ${buildFlowchartHtml(guide)}
-
-        <div class="steps-list">
-          ${steps
-            .map(
-              (st) => `
-            <div class="step-row" id="gStepCard_${st.step_number}">
-              ${buildStepIllustrationSvg(st, steps.length)}
-              <div class="step-body">
-                <div class="step-title-row">
-                  <label class="step-check-lbl">
-                    <input type="checkbox" class="g-step-check" data-step="${st.step_number}" />
-                    <strong>Step ${st.step_number}: ${esc(st.title)}</strong>
-                  </label>
-                  ${st.timer_seconds > 0 ? `<button class="timer-btn" data-sec="${st.timer_seconds}">⏱ ${Math.ceil(st.timer_seconds / 60)}m</button>` : ""}
+        <div class="griha-guide-layout">
+          ${buildFlowchartHtml(guide)}
+          <div class="steps-list">
+            ${steps
+              .map(
+                (st) => `
+              <div class="step-row" id="gStepCard_${st.step_number}">
+                ${buildStepIllustrationSvg(st, steps.length)}
+                <div class="step-body">
+                  <div class="step-title-row">
+                    <label class="step-check-lbl">
+                      <input type="checkbox" class="g-step-check" data-step="${st.step_number}" />
+                      <strong>Step ${st.step_number}: ${esc(st.title)}</strong>
+                    </label>
+                    ${st.timer_seconds > 0 ? `<button class="timer-btn" data-sec="${st.timer_seconds}">⏱ ${Math.ceil(st.timer_seconds / 60)}m</button>` : ""}
+                  </div>
+                  <p>${esc(st.instruction)}</p>
+                  ${st.youtube_search_url ? `<a class="yt-link" href="${esc(st.youtube_search_url)}" target="_blank" rel="noopener">▶ Watch related videos on YouTube ↗</a>` : ""}
                 </div>
-                <p>${esc(st.instruction)}</p>
-                ${st.youtube_search_url ? `<a class="yt-link" href="${esc(st.youtube_search_url)}" target="_blank" rel="noopener">▶ Watch related videos on YouTube ↗</a>` : ""}
-              </div>
-            </div>`
-            )
-            .join("")}
+              </div>`
+              )
+              .join("")}
+          </div>
         </div>
 
         <div class="guide-save-bar">
@@ -867,12 +925,32 @@
       </div>`;
 
     box.querySelectorAll(".flow-node[data-jump-step]").forEach((fn) => {
-      fn.addEventListener("click", () => {
+      fn.addEventListener("click", (e) => {
+        if (e.target.classList.contains("flow-check")) return;
+        box.querySelectorAll(".flow-node").forEach((n) => n.classList.remove("active"));
+        fn.classList.add("active");
         const target = $(`gStepCard_${fn.dataset.jumpStep}`);
         if (target) {
           target.scrollIntoView({ behavior: "smooth", block: "center" });
           target.classList.add("step-highlight");
           setTimeout(() => target.classList.remove("step-highlight"), 1200);
+        }
+      });
+    });
+
+    box.querySelectorAll(".flow-check").forEach((fc) => {
+      fc.addEventListener("change", () => {
+        const cardCb = box.querySelector(`.g-step-check[data-step="${fc.dataset.flowStep}"]`);
+        if (cardCb) cardCb.checked = fc.checked;
+        fc.closest(".flow-node")?.classList.toggle("done", fc.checked);
+      });
+    });
+    box.querySelectorAll(".g-step-check").forEach((sc) => {
+      sc.addEventListener("change", () => {
+        const flowCb = box.querySelector(`.flow-check[data-flow-step="${sc.dataset.step}"]`);
+        if (flowCb) {
+          flowCb.checked = sc.checked;
+          flowCb.closest(".flow-node")?.classList.toggle("done", sc.checked);
         }
       });
     });

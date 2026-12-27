@@ -272,17 +272,17 @@
       themeIconSun?.classList.toggle("hidden", isLight);
       themeIconMoon?.classList.toggle("hidden", !isLight);
       if (brandLogoImg) {
-        brandLogoImg.src = isLight ? "/brand/bodhi-logo-full-light.svg" : "/brand/bodhi-logo-full.svg";
+        brandLogoImg.src = "/brand/bodhi-logo-short.svg";
       }
-    if (isLight) {
-        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#faf7f2");
+      if (isLight) {
+        document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#f5efe4");
       } else {
         document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#0a0a0d");
       }
-      try { localStorage.setItem("bodhi_theme", isLight ? "light" : "dark"); } catch (_) {}
+      try { localStorage.setItem("bodhi_theme_v2", isLight ? "light" : "dark"); } catch (_) {}
     };
-    const savedTheme = (() => { try { return localStorage.getItem("bodhi_theme"); } catch (_) { return null; } })();
-    applyTheme(savedTheme || "dark");
+    const savedTheme = (() => { try { return localStorage.getItem("bodhi_theme_v2"); } catch (_) { return null; } })();
+    applyTheme(savedTheme || "light");
     themeToggleBtn?.addEventListener("click", () => {
       const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
       applyTheme(next);
@@ -361,7 +361,7 @@
       if (!authModal.classList.contains("hidden")) authModal.classList.add("hidden");
     });
 
-    // Mode nav (Landing Home, Kaushal, Griha, Pariksha/Spaces)
+    // Mode nav (Landing Home, Kaushal, Griha, Pariksha/Spaces, Tutor)
     const switchMode = (mode) => {
       document.querySelectorAll(".mode-tab").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
       document.querySelectorAll(".mode-view").forEach((v) => v.classList.remove("active"));
@@ -369,6 +369,7 @@
       if (mode === "spaces" && !activeSpace) showHub();
       if (mode !== "spaces") spaceCrumb.classList.add("hidden");
     };
+    window.bodhiSwitchMode = switchMode;
 
     document.querySelectorAll(".mode-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchMode(btn.dataset.mode));
@@ -377,10 +378,10 @@
     $("enterGrihaBtn")?.addEventListener("click", () => switchMode("griha"));
     $("enterParikshaBtn")?.addEventListener("click", () => switchMode("spaces"));
     $("enterTutorBtn")?.addEventListener("click", () => switchMode("tutor"));
-    $("kaushalBackBtn")?.addEventListener("click", () => switchMode("home"));
-    $("grihaBackBtn")?.addEventListener("click", () => switchMode("home"));
-    $("kaushalToParikshaBtn")?.addEventListener("click", () => switchMode("spaces"));
-    $("grihaToParikshaBtn")?.addEventListener("click", () => switchMode("spaces"));
+    $("sidebarDoubtBtn")?.addEventListener("click", () => {
+      const fab = $("doubtFab");
+      if (fab) fab.click();
+    });
 
     // Studio tabs
     document.querySelectorAll(".tool-tab").forEach((btn) => {
@@ -400,9 +401,7 @@
       closeVoiceMode();
       activeSpace = null;
       spaceCrumb.classList.add("hidden");
-      document.querySelectorAll(".mode-tab").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".mode-view").forEach((v) => v.classList.remove("active"));
-      $("view-home").classList.add("active");
+      switchMode("home");
     });
     $("backToSpacesBtn").addEventListener("click", showHub);
     $("hubNewSpaceBtn").addEventListener("click", openCreateSpaceModal);
@@ -547,12 +546,11 @@
 
   async function checkStatus() {
     try {
-      const s = await (await fetch("/api/status")).json();
-      if (s.sarvam_configured) {
-        apiStatusPill.classList.add("ok");
-        apiStatusText.textContent = "Ready";
-      } else {
-        apiStatusText.textContent = "Key missing";
+      const resp = await fetch("/api/status");
+      if (!resp.ok) throw new Error("Server status check failed");
+      const s = await resp.json();
+      if (apiStatusPill) {
+        apiStatusPill.classList.toggle("ok", !!s.sarvam_configured);
       }
       // Populate voice persona dropdowns dynamically from backend config
       if (Array.isArray(s.voices) && s.voices.length) {
@@ -563,13 +561,16 @@
         const vs = $("voiceSpeakerSelect");
         if (vs) vs.innerHTML = opts.replace("Auto (Match language)", "Voice: Auto");
       }
-    } catch (_) {}
+    } catch (_) {
+      toast("Connection issue — please check if the server is running.");
+    }
   }
 
   // ---- Spaces Hub (instant cache render + background sync + shimmer skeletons) ----
   function renderSpaceCards(list) {
     hubSpaceCount.textContent = String(list.length);
     spacesGrid.innerHTML = "";
+    $("parikshaEmptyStrip")?.classList.toggle("hidden", list.length > 0);
 
     // Always lead with "+ Create new Space"
     const newCard = document.createElement("div");
@@ -577,10 +578,35 @@
     newCard.innerHTML = `
       <div class="new-plus">+</div>
       <div style="font-family:var(--font-display);font-weight:600;">Create new Space</div>
-      <div class="muted-xs">Add PDFs, chat, audio & quizzes</div>
+      <div class="muted-xs">Upload textbooks, notes, or PDFs</div>
     `;
     newCard.addEventListener("click", openCreateSpaceModal);
     spacesGrid.appendChild(newCard);
+
+    if (!list.length) {
+      const templates = [
+        { name: "Semester Exam Revision", desc: "Upload syllabus & past papers for notes and timed mock tests", accent: "#B45309" },
+        { name: "Chapter Summary & Quiz", desc: "Turn a textbook chapter into flashcards and audio recaps", accent: "#4338CA" },
+      ];
+      for (const tpl of templates) {
+        const tCard = document.createElement("div");
+        tCard.className = "space-card space-card-template";
+        tCard.innerHTML = `
+          <div>
+            <span class="tag-pill amber">Template</span>
+            <h3 style="margin-top:10px;">${escapeHtml(tpl.name)}</h3>
+            <p>${escapeHtml(tpl.desc)}</p>
+          </div>
+          <div class="space-card-meta"><span>Use template →</span></div>
+        `;
+        tCard.addEventListener("click", () => {
+          openCreateSpaceModal();
+          if (newSpaceName) newSpaceName.value = tpl.name;
+          if (newSpaceDesc) newSpaceDesc.value = tpl.desc;
+        });
+        spacesGrid.appendChild(tCard);
+      }
+    }
 
     for (const sp of list) {
       const card = document.createElement("div");
