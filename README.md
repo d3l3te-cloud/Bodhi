@@ -31,6 +31,10 @@ Bodhi is organized around **four integrated pillars** on the landing page:
 
 ## Key Features (Verified Against Code)
 
+### Design & Brand
+- **Toy UI / Papermorphism Interface** — Warm tactile paper aesthetic (`Fraunces` serif headings, `Plus Jakarta Sans` UI, `Noto Sans Devanagari`), persistent sidebar navigation, Dark/Light mode toggle, and a living mood canvas (`frontend/atmosphere.js`).
+- **Transparent Bodhi Brand Kit** (`brand/`) — Cut-paper folded Bodhi leaf + 4-point enlightenment spark SVGs (`bodhi-logo-short.svg`, `bodhi-logo-transparent.svg`, `bodhi-logo-full.svg`, `bodhi-logo-full-light.svg`) with zero background box so they adapt cleanly to any surface.
+
 ### Pariksha (Spaces + Exam Mode)
 - **Multi-Source PDF Workspaces** — Create, inline-rename, color-code, and manage per-user isolated Spaces with **stale-while-revalidate local caching**, shimmer skeleton cards, and a subtle `Syncing…` indicator.
 - **Mobile Add-Source Onboarding** — Opening an empty Space on mobile/tablet (`<= 960px`) spotlights the `◧` Sources button with a floating tooltip (`Open Sources` / `Got it`, persisted in `localStorage`).
@@ -78,7 +82,7 @@ Bodhi is organized around **four integrated pillars** on the landing page:
 ## Project Structure
 
 ```text
-brand/                                  # Official Bodhi SVG logo kit
+brand/                                  # Transparent Bodhi SVG logo kit (short, transparent, full dark/light)
 backend/
   main.py                               # FastAPI entrypoint (mounts auth + all feature routers)
   core/
@@ -104,6 +108,7 @@ frontend/
   modules.js                            # Auth fetch interceptor, Kaushal UI/review/reattempt, Griha UI
   exam_mode.js                          # Exam Mode UI, custom marks/time/question types, quiz sync
   doubt.js                              # Floating draggable Doubt FAB/window, Ask Bodhi selection pill
+  atmosphere.js                         # Living mood canvas / ambient background effects
   tutor.js                              # Tutor Beta canvas engine, fast VAD, fullscreen & notes
 ```
 
@@ -156,4 +161,4 @@ Open `http://localhost:8000`.
 See **[CONTRIBUTING.md](CONTRIBUTING.md)** for full details:
 - `main` — stable merged release with all features working together
 - `dev` — shared integration branch
-- `feat/*` — short-lived feature branches (e.g., `feat/exam-kaushal-ux`, `feat/spaces`, `feat/tutor`, `feat/struct`)
+- `feat/*` — short-lived feature branches (e.g., `feat/transparent-logo-docs`, `feat/ui-toy-papermorphism`, `feat/exam-kaushal-ux`, `feat/spaces`, `feat/tutor`, `feat/struct`)
