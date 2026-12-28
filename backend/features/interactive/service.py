@@ -12,6 +12,11 @@ import uuid
 from pathlib import Path
 from typing import Any, Optional
 
+try:
+    import sympy as sp
+except ImportError:
+    sp = None
+
 logger = logging.getLogger("bodhi.tutor")
 
 from backend.core.config import DATA_DIR, LANGUAGES
@@ -22,13 +27,21 @@ from backend.core.sarvam_client import (
     synthesize_script,
     transcribe_audio,
 )
-from backend.features.interactive.schemas import StoryboardBeat, TutorBeat, TutorLesson, VisualOp
+from backend.features.interactive.schemas import (
+    StoryboardBeat,
+    TutorBeat,
+    TutorLesson,
+    VisualOp,
+    WidgetScript,
+)
 from backend.features.interactive.skills import (
     ANIMATION_ARCHITECT_PROMPT,
     ANIMATION_CRITIC_PROMPT,
     STORYBOARD_SKILL_PROMPT,
     STORYBOARD_VERIFIER_PROMPT,
     TUTOR_SKILL_PROMPT,
+    WIDGET_DIRECTOR_PROMPT,
+    WIDGET_VERIFIER_PROMPT,
     detect_tutor_intent,
 )
 from backend.features.spaces.exporters import build_html_document, build_pdf_document
@@ -499,6 +512,291 @@ def _extract_json_resilient(raw_str: str) -> Any:
         return extract_json_object(repaired)
 
 
+def _solve_visual_math(topic: str, visual_brief: str = "", fact_sheet: str = "") -> str:
+    """Run recognized physics/math facts through SymPy before the widget director sees them."""
+    if sp is None:
+        return "Solver unavailable; use only the verified fact sheet."
+
+    text = " ".join([topic, visual_brief, fact_sheet]).lower()
+    results: list[str] = []
+    try:
+        if "derivative" in text or "slope" in text:
+            x = sp.Symbol("x")
+            results.append(f"d(x^2)/dx = {sp.diff(x**2, x)}")
+
+        if "free fall" in text or "gravity" in text or "velocity" in text:
+            u, g, t, v = sp.symbols("u g t v")
+            results.append(f"v = {sp.solve(v - u - g*t, v)[0]}")
+
+        if "momentum" in text:
+            p, m, v = sp.symbols("p m v")
+            results.append(f"p = {sp.solve(p - m*v, p)[0]}")
+
+        formula = re.search(r"\b([a-z]\s*=[^.;,\n]{2,80})", text)
+        if formula:
+            left, right = formula.group(1).split("=", 1)
+            expr = sp.sympify(right.strip(), locals={"x": sp.Symbol("x")})
+            results.append(f"{left.strip()} = {sp.simplify(expr)}")
+    except (sp.SympifyError, TypeError, ValueError, IndexError):
+        return "No numeric solve required; use only the verified fact sheet."
+
+    return "; ".join(results) if results else "No numeric solve required; use only the verified fact sheet."
+
+
+_WIDGET_STATE_KEYS = {
+    "matrix": {"values", "highlight", "found", "dim", "pointers", "caption"},
+    "graph": {"nodes", "edges", "highlight", "active_edge", "caption"},
+    "tree": {"nodes", "edges", "highlight", "caption"},
+    "physics": {"box", "time", "gravity", "caption"},
+    "molecule": {"atoms", "bonds", "highlight", "caption"},
+}
+
+
+def _safe_list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _sanitize_widget_state(widget: str, state: dict[str, Any]) -> dict[str, Any]:
+    """Keep only the reusable widget's supported state fields."""
+    allowed = _WIDGET_STATE_KEYS.get(widget, set())
+    clean = {key: value for key, value in (state or {}).items() if key in allowed}
+
+    if widget == "matrix":
+        clean["values"] = [
+            value for value in _safe_list(clean.get("values"))[:12]
+            if isinstance(value, (str, int, float, bool))
+        ]
+        for key in ("highlight", "found", "dim"):
+            clean[key] = [
+                value for value in _safe_list(clean.get(key))[:12]
+                if isinstance(value, (int, str))
+            ]
+        clean["pointers"] = [
+            {
+                key: pointer[key]
+                for key in ("label", "index", "color")
+                if key in pointer
+            }
+            for pointer in _safe_list(clean.get("pointers"))[:6]
+            if isinstance(pointer, dict)
+        ]
+    elif widget in ("graph", "tree"):
+        clean["nodes"] = [
+            {
+                key: node[key]
+                for key in ("id", "label", "sublabel")
+                if key in node
+            }
+            for node in _safe_list(clean.get("nodes"))[:12]
+            if isinstance(node, dict)
+        ]
+        clean["edges"] = [
+            {
+                key: edge[key]
+                for key in ("from", "to", "label")
+                if key in edge
+            }
+            for edge in _safe_list(clean.get("edges"))[:18]
+            if isinstance(edge, dict)
+        ]
+        clean["highlight"] = [
+            value for value in _safe_list(clean.get("highlight"))[:12]
+            if isinstance(value, (int, str))
+        ]
+        active_edge = clean.get("active_edge")
+        if isinstance(active_edge, dict):
+            clean["active_edge"] = {
+                key: active_edge[key]
+                for key in ("from", "to")
+                if key in active_edge
+            }
+    elif widget == "physics":
+        box = clean.get("box", {})
+        if isinstance(box, dict):
+            clean_box = {
+                key: box[key]
+                for key in ("label", "position", "velocity", "acceleration", "force")
+                if key in box
+            }
+            for vector_key in ("position", "velocity", "acceleration", "force"):
+                vector = clean_box.get(vector_key)
+                if isinstance(vector, dict):
+                    clean_box[vector_key] = {
+                        key: vector[key]
+                        for key in ("x", "y")
+                        if key in vector
+                    }
+            clean["box"] = clean_box
+        else:
+            clean["box"] = {}
+    elif widget == "molecule":
+        clean["atoms"] = [
+            {
+                key: atom[key]
+                for key in ("id", "label", "color")
+                if key in atom
+            }
+            for atom in _safe_list(clean.get("atoms"))[:12]
+            if isinstance(atom, dict)
+        ]
+        clean["bonds"] = [
+            {
+                key: bond[key]
+                for key in ("from", "to", "label")
+                if key in bond
+            }
+            for bond in _safe_list(clean.get("bonds"))[:18]
+            if isinstance(bond, dict)
+        ]
+        clean["highlight"] = [
+            value for value in _safe_list(clean.get("highlight"))[:12]
+            if isinstance(value, (int, str))
+        ]
+
+    return clean
+
+
+def _word_proportional_at(narrations: list[str]) -> list[float]:
+    """Map each step to the word boundary where its spoken line begins."""
+    counts = [len(re.findall(r"\S+", text or "")) for text in narrations]
+    total = sum(counts)
+    if total <= 0:
+        return [0.0] * len(narrations)
+    cumulative = 0
+    positions: list[float] = []
+    for count in counts:
+        positions.append(round(cumulative / total, 3))
+        cumulative += count
+    return positions
+
+
+def _unsupported_numbers(text: str, source_text: str) -> list[str]:
+    """Reject numbers that do not appear in the verified source."""
+    source_numbers = set(re.findall(r"(?<![\w])[-+]?\d+(?:\.\d+)?(?![\w])", source_text))
+    script_numbers = re.findall(r"(?<![\w])[-+]?\d+(?:\.\d+)?(?![\w])", text)
+    return sorted({
+        number
+        for number in script_numbers
+        if number not in source_numbers and number not in {"0", "1", "0.0", "1.0"}
+    })
+
+
+def _validate_widget_script(
+    raw: dict[str, Any],
+    topic: str,
+    source_text: str = "",
+    solver_facts: str = "",
+) -> WidgetScript:
+    script = WidgetScript.model_validate(raw)
+    cleaned_steps = []
+    source = " ".join([source_text, solver_facts, topic])
+    for idx, step in enumerate(script.steps):
+        narration = clean_for_speech(step.narration, keep_v4_tags=False)
+        if not narration:
+            continue
+        if len(re.findall(r"\S+", narration)) > 32:
+            raise ValueError("Widget narration step is too long")
+        unsupported = _unsupported_numbers(narration, source)
+        if unsupported:
+            raise ValueError(f"Unsupported number(s) in narration: {', '.join(unsupported)}")
+        state = _sanitize_widget_state(script.widget, step.state)
+        state_text = json.dumps(state, ensure_ascii=False)
+        unsupported = _unsupported_numbers(state_text, source)
+        if unsupported:
+            raise ValueError(f"Unsupported number(s) in widget state: {', '.join(unsupported)}")
+        cleaned_steps.append(
+            {
+                "id": step.id or f"s{idx + 1}",
+                "narration": narration,
+                "at": 0.0,
+                "state": state,
+            }
+        )
+    if len(cleaned_steps) < 2:
+        raise ValueError("Widget director returned fewer than two valid steps")
+    narrations = [item["narration"] for item in cleaned_steps]
+    positions = _word_proportional_at(narrations)
+    for item, at in zip(cleaned_steps, positions):
+        item["at"] = at
+    return WidgetScript(
+        widget=script.widget,
+        title=script.title.strip() or topic,
+        steps=cleaned_steps,
+    )
+
+
+def _generic_widget_script(topic: str) -> WidgetScript:
+    return WidgetScript.model_validate(
+        {
+            "widget": "graph",
+            "title": topic,
+            "steps": [
+                {
+                    "id": "s1",
+                    "at": 0.0,
+                    "narration": "Let us focus on the main idea.",
+                    "state": {
+                        "nodes": [{"id": "main", "label": topic}],
+                        "edges": [],
+                        "caption": "Main idea",
+                    },
+                },
+                {
+                    "id": "s2",
+                    "at": 1.0,
+                    "narration": "Keep this central point in mind.",
+                    "state": {
+                        "nodes": [{"id": "main", "label": topic}],
+                        "edges": [],
+                        "highlight": ["main"],
+                        "caption": "Core takeaway",
+                    },
+                },
+            ],
+        }
+    )
+
+
+async def _verify_widget_script(
+    script: WidgetScript,
+    topic: str,
+    source_text: str,
+    solver_facts: str,
+) -> WidgetScript:
+    """A second model pass checks facts, relevance, and screen-to-spoken alignment."""
+    raw_str = await chat_105b(
+        [
+            {"role": "system", "content": WIDGET_VERIFIER_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    f"Topic: {topic}\n"
+                    f"Verified source of truth: {source_text}\n"
+                    f"Deterministic solver facts: {solver_facts}\n"
+                    f"Draft widget script: {json.dumps(script.model_dump(), ensure_ascii=False)}\n"
+                    "Verify it. Return the exact corrected script if safe; otherwise return ok:false."
+                ),
+            },
+        ],
+        temperature=0.0,
+        max_tokens=1800,
+        reasoning_effort="none",
+    )
+    parsed = _extract_json_resilient(raw_str)
+    if not isinstance(parsed, dict) or not parsed.get("ok", False):
+        issues = parsed.get("issues", []) if isinstance(parsed, dict) else []
+        raise ValueError(f"Widget verifier rejected draft: {issues}")
+    corrected = parsed.get("script")
+    if not isinstance(corrected, dict):
+        raise ValueError("Widget verifier returned no corrected script")
+    return _validate_widget_script(
+        corrected,
+        topic,
+        source_text=source_text,
+        solver_facts=solver_facts,
+    )
+
+
 def _parse_ops_and_sync(raw_str: str) -> tuple[list[Any], list[Any]]:
     parsed = _extract_json_resilient(raw_str)
     if isinstance(parsed, dict):
@@ -660,6 +958,108 @@ async def _verify_storyboard_facts(
 
 
 async def animate_beat(
+    session_id: str,
+    topic: str,
+    beat_id: str,
+    narration: str,
+    caption: str = "",
+    visual_brief: str = "",
+    fact_sheet: str = "",
+    scene_action: str = "extend",
+    complexity: str = "medium",
+    visual_mode: str = "animate",
+    language: str = "en-IN",
+    previous_ops: Optional[list[dict[str, Any]]] = None,
+) -> dict[str, Any]:
+    """Return a reusable widget script; the AI chooses only widget type and values."""
+    if visual_mode == "hold" or scene_action == "hold" or complexity == "none":
+        return {
+            "beat_id": beat_id,
+            "widget_script": None,
+            "ops": [],
+            "sync_map": [],
+            "verified": True,
+            "verification_issues": [],
+            "held": True,
+            "elapsed_ms": 0,
+        }
+
+    t0 = time.perf_counter()
+    if not fact_sheet:
+        fact_sheet = str(load_session(session_id).get("last_fact_sheet") or "")
+    solver_facts = _solve_visual_math(topic, visual_brief, fact_sheet)
+    lang_label = _lang_name(language)
+    source_text = " ".join([fact_sheet, visual_brief, caption, narration, topic])
+    user_prompt = (
+        f"Topic: {topic}\n"
+        f"Beat ID: {beat_id}\n"
+        f"Language: {lang_label} ({language})\n"
+        f"Main teaching brief: {visual_brief or caption or narration}\n"
+        f"Verified fact sheet: {fact_sheet or 'No extra facts.'}\n"
+        f"Deterministic solver facts: {solver_facts}\n"
+        f"Create 2 to 4 student-oriented steps. Include one spoken line per step."
+    )
+
+    raw_script: dict[str, Any] | None = None
+    try:
+        raw_str = await chat_105b(
+            [
+                {"role": "system", "content": WIDGET_DIRECTOR_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
+            temperature=0.15,
+            max_tokens=1800,
+            reasoning_effort="none",
+        )
+        raw_script = _extract_json_resilient(raw_str)
+    except Exception as exc:
+        logger.warning("Widget director %s failed (%s); using clean topic fallback.", beat_id, exc)
+
+    verified = False
+    verification_issues: list[str] = []
+    try:
+        script = _validate_widget_script(
+            raw_script or {},
+            topic,
+            source_text=source_text,
+            solver_facts=solver_facts,
+        )
+    except Exception as exc:
+        logger.warning("Widget director %s returned invalid JSON (%s); using clean topic fallback.", beat_id, exc)
+        script = _generic_widget_script(topic)
+        script = _validate_widget_script(
+            script.model_dump(),
+            topic,
+            source_text=source_text,
+            solver_facts=solver_facts,
+        )
+
+    try:
+        script = await _verify_widget_script(script, topic, source_text, solver_facts)
+        verified = True
+    except Exception as exc:
+        verification_issues = [str(exc)]
+        logger.warning("Widget verifier %s rejected draft (%s); using safe topic fallback.", beat_id, exc)
+        script = _validate_widget_script(
+            _generic_widget_script(topic).model_dump(),
+            topic,
+            source_text=source_text,
+            solver_facts=solver_facts,
+        )
+
+    return {
+        "beat_id": beat_id,
+        "widget_script": script.model_dump(),
+        "ops": [],
+        "sync_map": [],
+        "verified": verified,
+        "verification_issues": verification_issues,
+        "held": False,
+        "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+    }
+
+
+async def _animate_raw_beat(
     session_id: str,
     topic: str,
     beat_id: str,

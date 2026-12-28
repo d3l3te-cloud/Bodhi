@@ -1,4 +1,4 @@
-"""Per-user Supabase DB & Storage sync for Pariksha (Spaces), files, LLM answers & Tutor sessions.
+"""Per-user Supabase DB & Storage sync for Parikshan (Spaces), files, LLM answers & Tutor sessions.
 
 Always degrades gracefully:
   - When Google Auth / Supabase admin key isn't configured, every sync call is a fast no-op

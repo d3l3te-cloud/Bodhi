@@ -24,6 +24,7 @@
   const canvasView = $("tutorCanvasView");
   const canvasFrame = $("tutorCanvasFrame");
   const animCanvas = $("tutorAnimCanvas");
+  const widgetHost = $("tutorWidgetHost");
   const miniOrbCanvas = $("tutorMiniOrb");
   const beatFill = $("tutorBeatFill");
   const captionEl = $("tutorCaption");
@@ -1425,6 +1426,8 @@
   }
 
   function showOrbStage() {
+    widgetHost?.classList.add("hidden");
+    window.BodhiTutorWidgets?.destroy();
     canvasView.classList.add("hidden");
     quizCard.classList.add("hidden");
     notesCard.classList.add("hidden");
@@ -1436,21 +1439,24 @@
     quizCard.classList.add("hidden");
     notesCard.classList.add("hidden");
     canvasView.classList.remove("hidden");
+    widgetHost?.classList.add("hidden");
+    animCanvas.classList.remove("hidden");
   }
 
   // ---- Parallel Background Asset Pipeline (Animation Architect + Voice TTS!) ----
-  function prefetchBeatTTS(beat, lang) {
-    if (ttsCache.has(beat.id)) return ttsCache.get(beat.id);
+  function prefetchBeatTTS(beat, lang, narrationOverride = "") {
+    const cacheKey = `${beat.id}:${narrationOverride || beat.narration}`;
+    if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
     const p = fetch("/api/interactive/speak", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        text: beat.narration,
+        text: narrationOverride || beat.narration,
         language: lang,
         speaker: voiceSelect?.value || "auto",
       }),
     }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    ttsCache.set(beat.id, p);
+    ttsCache.set(cacheKey, p);
     return p;
   }
 
@@ -1503,7 +1509,7 @@
         if (el.duration && isFinite(el.duration)) {
           const p = Math.min(1, el.currentTime / el.duration);
           beatFill.style.width = `${(p * 100).toFixed(1)}%`;
-          onProgress(p);
+          onProgress(p, el.currentTime, el.duration);
         }
         if (!el.ended && token === runToken) requestAnimationFrame(tick);
       };
@@ -1570,6 +1576,13 @@
       hasTaught = true;
       currentLessonAccent = lesson.accent || "#f6b25e";
       topicLbl.textContent = lesson.topic;
+      window.bodhiRememberActivity?.({
+        mode: "tutor",
+        id: lesson.topic,
+        title: lesson.topic,
+        meta: "Last Tutor topic",
+        pct: 0,
+      });
       quizBtn.classList.remove("hidden");
       notesBtn.classList.remove("hidden");
       newBtn.classList.remove("hidden");
@@ -1593,10 +1606,9 @@
         beatStepEl.textContent = `1 / ${beats.length}`;
         showSync("Choreographing opening scene…");
         prefetchBeatAnimation(lesson, beats[0], scene.snapshot());
-        prefetchBeatTTS(beats[0], lesson.language);
       }
 
-      // STAGE 2: Play beat i while beat i+1 animates + synthesizes TTS in parallel!
+      // Lock the widget script first, then generate voiceover for those exact lines.
       for (let i = 0; i < beats.length; i++) {
         if (token !== runToken) return;
         const beat = beats[i];
@@ -1604,14 +1616,8 @@
         isHoldBeat = beat.visual_mode === "hold";
 
         const animP = animCache.get(beat.id) || prefetchBeatAnimation(lesson, beat, scene.snapshot());
-        const ttsP = ttsCache.get(beat.id) || prefetchBeatTTS(beat, lesson.language);
-
-        // Wait cleanly for current beat's animation + audio (if not already finished in background!)
-        let animDone = false;
-        animP.then(() => { animDone = true; });
-        if (!animDone && i > 0) showSync("Syncing next scene…");
-
-        const [animRes, tts] = await Promise.all([animP, ttsP]);
+        if (i > 0) showSync("Syncing next scene…");
+        const animRes = await animP;
         if (token !== runToken) return;
         showSync("");
 
@@ -1619,30 +1625,47 @@
         captionEl.textContent = beat.caption || beat.narration;
         beatFill.style.width = "0%";
 
+        const widgetScript = animRes?.widget_script || null;
         const opsList = Array.isArray(animRes?.ops) ? animRes.ops : [];
-        const pending = [...opsList].sort((a, b) => (a.at || 0) - (b.at || 0));
-        const fire = (prog) => {
-          const now = performance.now();
-          while (pending.length && (pending[0].at || 0) <= prog) applyOp(pending.shift(), now);
-        };
+        let fire;
+        let spokenText = beat.narration;
+
+        if (widgetScript?.steps?.length && window.BodhiTutorWidgets) {
+          widgetHost.classList.remove("hidden");
+          animCanvas.classList.add("hidden");
+          window.BodhiTutorWidgets.mount(widgetHost, widgetScript);
+          const pendingSteps = [...widgetScript.steps].sort((a, b) => (a.at || 0) - (b.at || 0));
+          spokenText = pendingSteps.map((step) => step.narration).join(" ");
+          fire = (prog) => {
+            while (pendingSteps.length && (pendingSteps[0].at || 0) <= prog) {
+              window.BodhiTutorWidgets.applyStep(pendingSteps.shift());
+            }
+          };
+        } else {
+          widgetHost.classList.add("hidden");
+          animCanvas.classList.remove("hidden");
+          const pending = [...opsList].sort((a, b) => (a.at || 0) - (b.at || 0));
+          fire = (prog) => {
+            const now = performance.now();
+            while (pending.length && (pending[0].at || 0) <= prog) applyOp(pending.shift(), now);
+          };
+        }
         fire(0);
 
-        // BACKGROUND PREFETCH: Kick off Beat i+1's animation AND voiceover RIGHT NOW
-        // while Beat i's dynamically-paced narration plays aloud!
+        // Voiceover is created only after the exact widget script is locked.
+        const tts = await prefetchBeatTTS(beat, lesson.language, spokenText);
+        if (token !== runToken) return;
+
+        // Prefetch only the next widget script while this beat speaks.
         if (nextBeat) {
-          const predictedSnapshot = [
-            ...scene.snapshot(),
-            ...opsList.filter((o) => ["array", "node", "connect", "highlight_edge", "traverse_edge", "code", "bar", "curve", "wave", "orbit"].includes(o.action)),
-          ].slice(-28);
-          prefetchBeatAnimation(lesson, nextBeat, predictedSnapshot);
-          prefetchBeatTTS(nextBeat, lesson.language);
+          prefetchBeatAnimation(lesson, nextBeat, scene.snapshot());
         }
 
         setTutorState("speaking");
         if (tts && tts.audio_base64) {
           await playBase64Beat(tts.audio_base64, tts.mime_type || "audio/wav", fire, token);
         } else {
-          await playSilentTimedFallback(beat.narration, fire, token);
+          await playSilentTimedFallback(spokenText, fire, token);
         }
         if (token !== runToken) return;
         fire(1.0);
@@ -2014,6 +2037,12 @@
   document.querySelectorAll(".tutor-chip").forEach((btn) => {
     btn.addEventListener("click", () => teach(btn.dataset.topic, false));
   });
+
+  window.bodhiOpenTutorTopic = (topic) => {
+    if (!topic) return;
+    window.bodhiSwitchMode?.("tutor");
+    teach(topic, false);
+  };
   window.addEventListener("keydown", (e) => {
     if (!$("view-tutor")?.classList.contains("active")) return;
     if (e.code === "Escape" && isFullscreen && !document.fullscreenElement) { exitFullscreen(); return; }

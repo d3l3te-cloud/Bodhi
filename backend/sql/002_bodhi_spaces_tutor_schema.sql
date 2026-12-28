@@ -1,10 +1,10 @@
 -- Bodhi (बोधि) — Supabase Schema Migration 002:
--- Per-user isolated Pariksha (Spaces), Source Texts, Files, LLM Chat/Artifacts & Bodhi Tutor sessions.
+-- Per-user isolated Parikshan (Spaces), Source Texts, Files, LLM Chat/Artifacts & Bodhi Tutor sessions.
 -- Run this SQL in Supabase Dashboard -> SQL Editor AFTER `001_bodhi_supabase_schema.sql`.
 -- Also optionally create a PRIVATE Storage bucket named `bodhi-files` in Supabase Storage
 -- for backing up uploaded PDFs, generated HTML/PDF/DOCX/CSV/MD files, and audio episodes.
 
--- 1. Pariksha Spaces (per-user isolated metadata + chat history + generated artifacts + exam packs)
+-- 1. Parikshan Spaces (per-user isolated metadata + chat history + generated artifacts + exam packs)
 create table if not exists public.spaces (
   id text primary key,
   user_id uuid not null references auth.users (id) on delete cascade,

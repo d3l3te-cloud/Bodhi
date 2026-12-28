@@ -24,7 +24,7 @@ Bodhi is organized around **four integrated pillars** on the landing page:
 
 - **Kaushal (कौशल)** — Structured tech & skills courses with progressive 5-module roadmaps, lazy-loaded lessons, worked examples, `70%+` unlock quizzes (with saved-answer review & reattempt), final assessment, and verifiable basics certificates.
 - **Griha (गृह)** — Everyday living guides (home skills, organization, gardening, recipes, safe low-risk fixes) with interactive flowcharts, step checklists, timers, and pre-flight safety hazard refusals.
-- **Pariksha (परीक्षा)** — Multi-source PDF study **Spaces** + **Exam Mode** (works with or without PDFs!), grounded Chat, Live Voice Mode, Audio Studio, Summaries, Flashcards, Infographics, Quizzes, and MathJax 3 vector PDF / HTML / DOCX / CSV / MD exports.
+- **Parikshan (परीक्षण)** — The document analysis, study, and exam hub. Upload PDFs or study documents, analyze them with grounded Chat, create summaries and revision materials, use Audio Studio and flashcards, and prepare with Exam Mode, timed quizzes, and MathJax 3 vector PDF / HTML / DOCX / CSV / MD exports.
 - **Tutor (गुरु · Beta)** — Voice-first live teacher with 60fps speech-synced visual animations, dual verification, locked fullscreen focus mode, timed quizzes, and on-demand MathJax PDF notes.
 
 ---
@@ -35,7 +35,7 @@ Bodhi is organized around **four integrated pillars** on the landing page:
 - **Toy UI / Papermorphism Interface** — Warm tactile paper aesthetic (`Fraunces` serif headings, `Plus Jakarta Sans` UI, `Noto Sans Devanagari`), persistent sidebar navigation, Dark/Light mode toggle, and a living mood canvas (`frontend/atmosphere.js`).
 - **Transparent Bodhi Brand Kit** (`brand/`) — Cut-paper folded Bodhi leaf + 4-point enlightenment spark SVGs (`bodhi-logo-short.svg`, `bodhi-logo-transparent.svg`, `bodhi-logo-full.svg`, `bodhi-logo-full-light.svg`) with zero background box so they adapt cleanly to any surface.
 
-### Pariksha (Spaces + Exam Mode)
+### Parikshan (Document Analysis + Study + Exam Hub)
 - **Multi-Source PDF Workspaces** — Create, inline-rename, color-code, and manage per-user isolated Spaces with **stale-while-revalidate local caching**, shimmer skeleton cards, and a subtle `Syncing…` indicator.
 - **Mobile Add-Source Onboarding** — Opening an empty Space on mobile/tablet (`<= 960px`) spotlights the `◧` Sources button with a floating tooltip (`Open Sources` / `Got it`, persisted in `localStorage`).
 - **Exam Mode** (`backend/features/spaces/exam_mode.py`, `frontend/exam_mode.js`) — Works **with or without uploaded PDFs**:
@@ -55,8 +55,8 @@ Bodhi is organized around **four integrated pillars** on the landing page:
 - **Responsive Mobile/Tablet Layout** — Horizontal swipeable module rail on `<= 820px`, full-width stacked controls (`16px` inputs), wrapping quiz options, and horizontally scrollable code blocks.
 
 ### Instant Doubt Solver & `Ask Bodhi` Selection Pill
-- **Floating Draggable FAB & Window** (`frontend/doubt.js`) — Drag the `? Doubt` button (persisted in `localStorage`) or the **Quick Doubt Solver** window header anywhere outside Pariksha.
-- **Hidden FAB in Pariksha + `Ask Bodhi` on Selection** — Inside Pariksha, the `? Doubt` FAB is hidden; selecting any phrase shows a floating **`Ask Bodhi`** chip that opens the drawer with **only the selected text** in the user bubble and the surrounding message sent silently as background context.
+- **Floating Draggable FAB & Window** (`frontend/doubt.js`) — Drag the `? Doubt` button (persisted in `localStorage`) or the **Quick Doubt Solver** window header anywhere outside Parikshan.
+- **Hidden FAB in Parikshan + `Ask Bodhi` on Selection** — Inside Parikshan, the `? Doubt` FAB is hidden; selecting any phrase shows a floating **`Ask Bodhi`** chip that opens the drawer with **only the selected text** in the user bubble and the surrounding message sent silently as background context.
 - **Conversational Memory, Multilingual Auto-Switch & Site Guide** (`backend/features/chat/router.py`) — Keeps 12 turns of history until closed, defaults to `Auto` language (correctly handling follow-ups like `"in bangla"` or `"hindi me"`), and includes `BODHI_SITE_GUIDE` for site navigation help.
 
 ### Authentication, Per-User Isolation & Sync
@@ -98,13 +98,13 @@ backend/
   features/
     kaushal/                            # Kaushal courses, lazy modules, 70% quizzes & certificates
     griha/                              # Griha everyday guides, flowcharts & safety checks
-    spaces/                             # Pariksha Spaces, Exam Mode, audio studio & exporters
+    spaces/                             # Parikshan Spaces, Exam Mode, audio studio & exporters
     interactive/                        # Bodhi Tutor (Beta) 60fps synced animations & notes
     chat/                               # Conversational multilingual Doubt Solver & Site Guide
 frontend/
   index.html                            # Single-page shell (4 pillars, modals, Doubt drawer, Ask Bodhi pill)
   style.css                             # Dark/Light theme, mobile 2-row navbar, responsive styles
-  app.js                                # Pariksha Spaces, caching/skeletons, Live Voice VAD, onboarding
+  app.js                                # Parikshan Spaces, caching/skeletons, Live Voice VAD, onboarding
   modules.js                            # Auth fetch interceptor, Kaushal UI/review/reattempt, Griha UI
   exam_mode.js                          # Exam Mode UI, custom marks/time/question types, quiz sync
   doubt.js                              # Floating draggable Doubt FAB/window, Ask Bodhi selection pill

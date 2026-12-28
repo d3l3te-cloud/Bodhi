@@ -1,5 +1,55 @@
 (() => {
   const $ = (id) => document.getElementById(id);
+  const LAST_ACTIVITY_KEY = "bodhi_last_activity";
+
+  function lastActivityKey() {
+    return `${LAST_ACTIVITY_KEY}_${getCacheScope()}`;
+  }
+
+  function readLastActivity() {
+    try {
+      const raw = localStorage.getItem(lastActivityKey());
+      const activity = raw ? JSON.parse(raw) : null;
+      return activity && typeof activity === "object" ? activity : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  window.bodhiGetLastActivity = readLastActivity;
+  window.bodhiRememberActivity = (activity) => {
+    if (!activity || !activity.mode) return;
+    const stored = {
+      mode: String(activity.mode),
+      id: String(activity.id || ""),
+      title: String(activity.title || "Continue learning"),
+      meta: String(activity.meta || ""),
+      pct: Math.max(0, Math.min(100, Number(activity.pct || 0))),
+      tab: String(activity.tab || ""),
+      module: activity.module ?? "",
+      updatedAt: Date.now(),
+    };
+    try {
+      localStorage.setItem(lastActivityKey(), JSON.stringify(stored));
+      window.dispatchEvent(new CustomEvent("bodhi:last-activity", { detail: stored }));
+    } catch (_) {}
+  };
+
+  window.bodhiResumeLastActivity = () => {
+    const activity = readLastActivity();
+    if (!activity) return;
+    window.bodhiSwitchMode?.(activity.mode === "spaces" ? "spaces" : activity.mode);
+    if (activity.mode === "spaces" && activity.id) {
+      openSpace(activity.id).then(() => {
+        if (!activity.tab) return;
+        const tabBtn = document.querySelector(`.tool-tab[data-tab="${activity.tab}"]`);
+        tabBtn?.click();
+      });
+    }
+    if (activity.mode === "kaushal" && activity.id) window.bodhiOpenKaushalStack?.(activity.id, activity.module);
+    if (activity.mode === "griha" && activity.id) window.bodhiOpenGrihaGuide?.(activity.id);
+    if (activity.mode === "tutor" && activity.id) window.bodhiOpenTutorTopic?.(activity.id);
+  };
 
   // Header & Hub
   const apiStatusPill = $("apiStatusPill");
@@ -85,7 +135,7 @@
   let hubFetchSeq = 0;
   let openSpaceSeq = 0;
 
-  // Per-user local cache helpers (stale-while-revalidate for instant Pariksha loads)
+  // Per-user local cache helpers (stale-while-revalidate for instant Parikshan loads)
   function getCacheScope() {
     try {
       const tok = window.bodhiAuthToken?.() || "";
@@ -362,7 +412,7 @@
       if (!authModal.classList.contains("hidden")) authModal.classList.add("hidden");
     });
 
-    // Mode nav (Landing Home, Kaushal, Griha, Pariksha/Spaces, Tutor)
+    // Mode nav (Landing Home, Kaushal, Griha, Parikshan/Spaces, Tutor)
     const switchMode = (mode) => {
       document.querySelectorAll(".mode-tab").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
       document.querySelectorAll(".mode-view").forEach((v) => v.classList.remove("active"));
@@ -377,11 +427,19 @@
     });
     $("enterKaushalBtn")?.addEventListener("click", () => switchMode("kaushal"));
     $("enterGrihaBtn")?.addEventListener("click", () => switchMode("griha"));
-    $("enterParikshaBtn")?.addEventListener("click", () => switchMode("spaces"));
+    $("enterParikshanBtn")?.addEventListener("click", () => switchMode("spaces"));
     $("enterTutorBtn")?.addEventListener("click", () => switchMode("tutor"));
-    $("sidebarDoubtBtn")?.addEventListener("click", () => {
-      const fab = $("doubtFab");
-      if (fab) fab.click();
+    // The floating button is rendered after the app script, so use delegated
+    // handling to guarantee the click is bound even on first page load.
+    document.addEventListener("click", (e) => {
+      const trigger = e.target.closest?.("#sidebarDoubtBtn");
+      if (!trigger) return;
+      e.preventDefault();
+      if (typeof window.bodhiOpenDoubt === "function") {
+        window.bodhiOpenDoubt();
+      } else {
+        $("doubtFab")?.click();
+      }
     });
 
     // Studio tabs
@@ -393,6 +451,16 @@
         btn.classList.add("active");
         $(`panel-${activeTab}`).classList.add("active");
         clearChatBtn.classList.toggle("hidden", activeTab !== "chat");
+        if (activeSpace) {
+          window.bodhiRememberActivity?.({
+            mode: "spaces",
+            id: activeSpace.id,
+            title: activeSpace.name || "Study Space",
+            meta: "Document analysis & study",
+            pct: 0,
+            tab: activeTab,
+          });
+        }
       });
     });
 
@@ -570,9 +638,9 @@
   // ---- Spaces Hub (instant cache render + background sync + shimmer skeletons) ----
   function renderSpaceCards(list) {
     hubSpaceCount.textContent = String(list.length);
-    if ($("homeCountPariksha")) $("homeCountPariksha").textContent = String(list.length);
+    if ($("homeCountParikshan")) $("homeCountParikshan").textContent = String(list.length);
     spacesGrid.innerHTML = "";
-    $("parikshaEmptyStrip")?.classList.toggle("hidden", list.length > 0);
+    $("parikshanEmptyStrip")?.classList.toggle("hidden", list.length > 0);
 
     // Always lead with "+ Create new Space"
     const newCard = document.createElement("div");
@@ -837,6 +905,14 @@
     const cached = readCache(spaceDetailCacheKey(spaceId));
     if (cached && cached.id === spaceId) {
       hydrateSpace(cached, true);
+      window.bodhiRememberActivity?.({
+        mode: "spaces",
+        id: spaceId,
+        title: cached.name || "Study Space",
+        meta: "Document analysis & study",
+        pct: 0,
+        tab: activeTab,
+      });
     } else {
       // Show studio immediately with a crisp loading state so clicks always feel responsive
       spaceCrumb.classList.remove("hidden");
@@ -860,10 +936,26 @@
       const fresh = await resp.json();
       writeCache(spaceDetailCacheKey(spaceId), fresh);
       hydrateSpace(fresh, false);
+      window.bodhiRememberActivity?.({
+        mode: "spaces",
+        id: spaceId,
+        title: fresh.name || "Study Space",
+        meta: "Document analysis & study",
+        pct: 0,
+        tab: activeTab,
+      });
     } catch (_) {
       if (seq !== openSpaceSeq) return;
       if (cached) {
         activeSpaceDesc.textContent = cached.description || "Multi-source learning studio";
+        window.bodhiRememberActivity?.({
+          mode: "spaces",
+          id: spaceId,
+          title: cached.name || "Study Space",
+          meta: "Document analysis & study",
+          pct: 0,
+          tab: activeTab,
+        });
       } else {
         toast("Couldn't open Space — check your connection.");
         showHub();

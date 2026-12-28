@@ -19,9 +19,9 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 BODHI_SITE_GUIDE = """BODHI SITE MAP & HELP (use when the learner asks how to navigate or use Bodhi):
 - **Kaushal (कौशल)**: Technology & skills courses. Enter any stack (e.g. Python, Rust, SQL, Web Dev) → complete 5 progressive modules with lessons, code examples, practice tasks & 70%+ quizzes → pass the Final Test for a basics certificate.
 - **Griha (गृह)**: Home & everyday living guides (recipes, organizing, gardening, safe household fixes) with flowcharts, timers, step checklists, and automatic safety hazard checks.
-- **Pariksha (परीक्षा)**: Multi-source study Spaces & Exam Mode. Create/open a Space → upload PDFs (optional!) → use **Chat**, **Exam Mode** (easy explanations, formula sheets, revision notes, MCQs, & custom-marks/time Sample Papers with PDF/HTML export), **Summary**, **Audio Studio** (podcasts/briefs), **Flashcards**, **Infographics**, **Quiz**, or **Files** (export HTML/PDF/DOCX/CSV/MD). Click **Voice** inside Chat for live voice Q&A.
+- **Parikshan (परीक्षण)**: The document analysis, study, and exam hub. Create/open a Space → upload PDFs or other study documents (optional!) → analyze sources with grounded **Chat**, generate **Summary**, **Revision Notes**, **Flashcards**, **Infographics**, **Audio Studio** recaps, or **Quiz** activities, and use **Exam Mode** for formula sheets, MCQs, and custom-marks/time Sample Papers with PDF/HTML export. Click **Voice** inside Chat for live voice Q&A. Remember that Parikshan is not only an exam screen; it is where users analyze documents and study from them.
 - **Tutor (Beta)**: Voice-first animated teacher. Speak or type any topic (e.g. Binary Search, Linked List, Gravity, Derivatives) → watch speech-synced 60fps animations, press **F** for locked fullscreen, take timed quizzes, and click **Notes** for on-demand PDF/MathJax notes.
-- **Top Bar**: Switch between Kaushal / Griha / Pariksha / Tutor, tap the **Sun/Moon** icon for Light/Dark mode, and tap the **avatar** for account & sync."""
+- **Top Bar**: Switch between Kaushal / Griha / Parikshan / Tutor, tap the **Sun/Moon** icon for Light/Dark mode, and tap the **avatar** for account & sync."""
 
 
 def _detect_script_lang(text: str) -> str:

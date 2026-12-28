@@ -34,19 +34,19 @@
   let mRecording = false;
   let activeAudio = null;
 
-  // ---- Hide Doubt FAB inside Pariksha mode (#view-spaces) ----
-  function isParikshaActive() {
+  // ---- Hide Doubt FAB inside Parikshan mode (#view-spaces) ----
+  function isParikshanActive() {
     const v = $("view-spaces");
     return Boolean(v && v.classList.contains("active"));
   }
 
   function syncModeVisibility() {
-    const hideFab = isParikshaActive();
+    const hideFab = isParikshanActive();
     fab.classList.toggle("doubt-fab-hidden", hideFab);
     if (hideFab) {
-      document.body.classList.add("in-pariksha");
+      document.body.classList.add("in-parikshan");
     } else {
-      document.body.classList.remove("in-pariksha");
+      document.body.classList.remove("in-parikshan");
     }
   }
 
@@ -410,6 +410,13 @@
     }
   }
 
+  window.bodhiOpenDoubt = () => {
+    openDrawer(false);
+    const trigger = $("sidebarDoubtBtn");
+    trigger?.setAttribute("aria-expanded", "true");
+  };
+  window.bodhiCloseDoubt = closeDrawer;
+
   function closeDrawer() {
     drawer.classList.add("hidden");
     if (mRecording) stopMic(true);
@@ -419,6 +426,7 @@
     selectionCtx = null;
     bodyEl.innerHTML = DEFAULT_EMPTY_HTML;
     setCtxLabel("");
+    $("sidebarDoubtBtn")?.setAttribute("aria-expanded", "false");
   }
 
   // Silently passes the enclosing message/paragraph as context_hint while showing ONLY the selected phrase in the chat bubble

@@ -1,4 +1,4 @@
-"""Exam Mode AI Study Buddy for Bodhi Pariksha (/api/spaces/{space_id}/exam/*).
+"""Exam Mode AI Study Buddy for Bodhi Parikshan (/api/spaces/{space_id}/exam/*).
 
 Works WITH or WITHOUT uploaded PDF sources:
   - Students can search any topic, paste a syllabus, attach PDFs (notes / PYQs / syllabus), or combine both.
@@ -219,7 +219,7 @@ window.MathJax = {{
   </div>
   <article class="sheet">
     <header class="paper-head">
-      <div class="paper-kicker">Bodhi Pariksha · Sample Question Paper</div>
+      <div class="paper-kicker">Bodhi Parikshan · Sample Question Paper</div>
       <h1>{safe_title}</h1>
       <p class="paper-sub">{safe_sub}</p>
       <div class="paper-meta">
@@ -545,7 +545,7 @@ def export_exam_pack(space_id: str, pack_id: str, fmt: Literal["pdf", "html"] = 
     lang = pack.get("language") or "en-IN"
     task = pack.get("task") or "summary"
     src_note = ", ".join(pack.get("source_names") or []) or (pack.get("topic") or "Exam Mode Study Pack")
-    subtitle = f"Bodhi Pariksha · Exam Mode ({task.title()}) · {src_note}"
+    subtitle = f"Bodhi Parikshan · Exam Mode ({task.title()}) · {src_note}"
 
     slug = re.sub(r"[^a-zA-Z0-9_-]", "-", title.lower())[:42].strip("-") or "exam-pack"
     if fmt == "pdf":

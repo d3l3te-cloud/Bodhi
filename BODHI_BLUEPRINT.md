@@ -18,7 +18,7 @@ Browser (Vanilla HTML/CSS/JS + Marked + MathJax 3)
    ├── API Requests: FastAPI (Python / Uvicorn on :8000)
    │      ├── Kaushal (cached skill stack outlines, lazy modules, quizzes, cert)
    │      ├── Griha (universal task safety check, flowchart, step illustrations)
-   │      ├── Pariksha (document spaces, notes, flashcards, audio, mock tests)
+   │      ├── Parikshan (document analysis, study tools, notes, flashcards, audio, exam hub)
    │      ├── Tutor (visual whiteboard + voice tutor streaming)
    │      └── Doubt (contextual quick-doubt assistant)
    │
@@ -42,7 +42,7 @@ Browser (Vanilla HTML/CSS/JS + Marked + MathJax 3)
   | **Brand / Home** | `#FFC800` | `#FFF0B3` | `#9A5000` | `#FFD43B` | — |
   | **Kaushal** (Tech) | `#7094FF` | `#DCE6FF` | `#2447E0` | `#8AA8FF` | `#0F1220` |
   | **Griha** (Living) | `#2CE59B` | `#CCFBE6` | `#036B4B` | `#47F0A8` | `#0C1514` |
-  | **Pariksha** (Exams) | `#FF6B9D` | `#FFD9E7` | `#BE124E` | `#FF82AD` | `#17101B` |
+  | **Parikshan** (Document Analysis + Study + Exam Hub) | `#FF6B9D` | `#FFD9E7` | `#BE124E` | `#FF82AD` | `#17101B` |
   | **Tutor** (Voice) | `#B388FF` | `#EAE0FF` | `#6D28D9` | `#C39FFF` | `#141021` |
 - **Neutral Tokens:**
   - Light: Canvas `#FAF9F6`, Dots `#D8D4CA`, Surface `#FFFFFF`, Border `#12131A` (2px), Text `#12131A`, Muted `#4B5265`, Shadow `4px 4px 0 #12131A`.
@@ -50,7 +50,7 @@ Browser (Vanilla HTML/CSS/JS + Marked + MathJax 3)
 - **Global Navigation & Layout:**
   - **Floating Top Island Command Bar** (`.top-islands`):
     - Brand island (`#homeLogoBtn`) with `brand/bodhi-logo-short.svg` and `Bodhi बोधि` wordmark.
-    - Centered nav dock (`.nav-dock`) with `Home`, `Kaushal`, `Griha`, `Pariksha`, `Tutor` pills.
+    - Centered nav dock (`.nav-dock`) with `Home`, `Kaushal`, `Griha`, `Parikshan`, `Tutor` pills.
     - Utility island with `Doubt?` (`#sidebarDoubtBtn`), User Profile / Sign-in (`#authBtn`), and Theme Toggle (`#themeToggleBtn`).
   - **Full-Width Canvas:** Edge-to-edge dotted canvas (`32px` outer padding, no cramped `max-width` box).
   - **Mobile (`<= 720px`):** `.nav-dock` anchors cleanly to the bottom as a mobile tab bar.
@@ -60,12 +60,12 @@ Browser (Vanilla HTML/CSS/JS + Marked + MathJax 3)
 ## 3. Features & Learning Pillars
 
 ### A. Home (`#view-home`) — Live Dashboard
-- **Asymmetric Hero Split:** Greeting (`Welcome back, [User]`) with wavy underline + live count pills (`#homeCountKaushal` stacks, `#homeCountGriha` guides, `#homeCountPariksha` spaces — all starting at `0` and populated dynamically from real API responses).
+- **Asymmetric Hero Split:** Greeting (`Welcome back, [User]`) with wavy underline + live count pills (`#homeCountKaushal` stacks, `#homeCountGriha` guides, `#homeCountParikshan` spaces — all starting at `0` and populated dynamically from real API responses).
 - **Perforated Boarding-Pass Continue Ticket (`#resumeStrip`):** Shows the most recent active skill stack/space with an SVG progress ring (`#resumeRingArc` / `#resumeRingPct`), progress bar, and tactile `Resume` / `Start →` button.
-- **Tilted Marquee Ribbon:** Continuous scrolling ticker of all pillars (`KAUSHAL · कौशल`, `GRIHA · गृह`, `PARIKSHA · परीक्षा`, `TUTOR · गुरु`).
+- **Tilted Marquee Ribbon:** Continuous scrolling ticker of all pillars (`KAUSHAL · कौशल`, `GRIHA · गृह`, `PARIKSHAN · परीक्षण`, `TUTOR · गुरु`).
 - **12-Column Sculptural Bento Grid:**
   - Row 1: **Kaushal** (`span 7`, file-folder card with tab, code stamp, spinning star) + **Griha** (`span 5`, arched doorway card with tape badge).
-  - Row 2: **Tutor** (`span 5`, stadium capsule card with animated equalizer bars) + **Pariksha** (`span 7`, spiral-binder stacked card deck with starburst pill).
+  - Row 2: **Tutor** (`span 5`, stadium capsule card with animated equalizer bars) + **Parikshan** (`span 7`, spiral-binder stacked card deck with starburst pill).
 
 ### B. Kaushal (`कौशल`) — Tech & Skill Stacks
 - **Check-Cache-First Flow:** Normalizes requested skill name to a lowercase slug and checks Supabase before calling Sarvam AI. If User 1 generates a skill, User 2 loads it instantly without burning API tokens.
@@ -81,7 +81,7 @@ Browser (Vanilla HTML/CSS/JS + Marked + MathJax 3)
 - **Stepwise Guide & Visuals:** Generates a structured stepwise flowchart, step illustrations, and a **sticky left-hand vertical checklist** on desktop so users can check off steps as they go.
 - **Clean Metadata:** Displays real-world category tags (`Kitchen`, `Appliances`, `Home & Desk`, `Safety`, `Everyday Skill`) — backend caching states are hidden from users.
 
-### D. Pariksha (`परीक्षा`) — Examination Studio
+### D. Parikshan (`परीक्षण`) — Document Analysis, Study & Exam Hub
 - **Document Spaces:** Upload textbooks, notes, or PDFs into named study spaces (`#spacesHub` + active space workspace with `#spaceCrumb` rename/back bar).
 - **Study Outputs:** Summaries, revision notes, flashcards, audio recaps, and timed mock tests.
 - **Empty State:** 3-step visual onboarding strip (`Upload` → `Generate` → `Practice`) plus quick-start templates (`Semester Exam Revision`, `Chapter Summary & Quiz`).
@@ -104,7 +104,7 @@ Browser (Vanilla HTML/CSS/JS + Marked + MathJax 3)
   - Shared/cached **Kaushal** skill stack outlines and lazily generated module contents
   - Per-user **Kaushal** module completion progress & certificates
   - Shared/cached **Griha** guides, safety evaluations, and step flows
-  - Per-user **Pariksha** study spaces and uploaded source artifacts
+  - Per-user **Parikshan** document-analysis and study spaces with uploaded source artifacts
 - **Authentication:** Google OAuth via Supabase (mandatory sign-in gate).
 - **Browser Storage:** `localStorage` stores UI theme preference (`bodhi_theme_v2`).
 - **Environment Variables (`.env`):**
@@ -136,9 +136,9 @@ Bodhi/
 ├── backend/
 │   └── main.py              # FastAPI server, API endpoints, Sarvam & Supabase integration
 ├── frontend/
-│   ├── index.html           # Shell, floating top islands, Home/Kaushal/Griha/Pariksha/Tutor views
+│   ├── index.html           # Shell, floating top islands, Home/Kaushal/Griha/Parikshan/Tutor views
 │   ├── style.css            # 5-hue neubrutalist tokens, light/dark themes, sculptural bento grid
-│   ├── app.js               # Core navigation, auth, theme toggle, Pariksha spaces & counts
+│   ├── app.js               # Core navigation, auth, theme toggle, Parikshan spaces & counts
 │   ├── modules.js           # Kaushal & Griha flows, lazy module loading, live resume strip
 │   ├── tutor.js             # Visual whiteboard & voice tutor dock logic
 │   ├── doubt.js             # Global Ask a Doubt panel logic
