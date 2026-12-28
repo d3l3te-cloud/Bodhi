@@ -1,4 +1,4 @@
-/* Bodhi Pariksha — Exam Mode AI Study Buddy (works with OR without PDF sources!) */
+/* Bodhi Parikshan — Exam Mode AI Study Buddy (works with OR without PDF sources!) */
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) =>
@@ -95,7 +95,7 @@
 
   async function generatePack(overrideTask = null) {
     if (!currentSpace?.id) {
-      toast("Open a Space in Pariksha first.");
+      toast("Open a Space in Parikshan first.");
       return;
     }
     const task = overrideTask || currentTask;

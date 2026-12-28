@@ -1,4 +1,4 @@
-"""API routes for Bodhi Pariksha / Spaces (/api/spaces) — per-user isolated with Supabase sync & local fallback."""
+"""API routes for Bodhi Parikshan / Spaces (/api/spaces) — per-user isolated with Supabase sync & local fallback."""
 from __future__ import annotations
 
 from typing import Literal, Optional

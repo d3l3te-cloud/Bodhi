@@ -12,8 +12,10 @@
     return authToken ? { ...extra, Authorization: `Bearer ${authToken}` } : { ...extra };
   }
 
+  window.bodhiOpenKaushalStack = openKaushalStack;
+
   // Automatically attach Bearer token to ALL same-origin /api/* calls (app.js, exam_mode.js, tutor.js)
-  // so every Pariksha Space, file, chat, and Tutor session stays strictly isolated per Google user!
+  // so every Parikshan Space, file, chat, and Tutor session stays strictly isolated per Google user!
   const _origFetch = window.fetch.bind(window);
   window.fetch = (input, init = {}) => {
     try {
@@ -167,6 +169,21 @@
   let kProgress = { passed_modules: [], quiz_scores: {}, final_test_score: null };
   let kActiveIdx = 0; // 0..N-1 for modules, "final" for final test
 
+  function rememberKaushalActivity() {
+    if (!kStack) return;
+    const total = Math.max(1, Number(kStack.module_count || kStack.modules?.length || 5));
+    const done = Array.isArray(kProgress.passed_modules) ? kProgress.passed_modules.length : 0;
+    const pct = Math.min(100, Math.round((done / total) * 100));
+    window.bodhiRememberActivity?.({
+      mode: "kaushal",
+      id: kStack.slug,
+      title: kStack.title || "Skill Stack",
+      meta: `${done} of ${total} modules completed`,
+      pct,
+      module: kActiveIdx,
+    });
+  }
+
   function shortStackDesc(desc) {
     let s = String(desc || "").trim();
     s = s.replace(/^this course (?:introduces|equips|teaches|helps|covers|guides)\s+(?:beginners|learners|students|you)\s+(?:to|with)?\s*/i, "");
@@ -183,7 +200,25 @@
     const pctEl = $("resumeRingPct");
     const arcEl = $("resumeRingArc");
     if ($("homeCountKaushal")) $("homeCountKaushal").textContent = String((stacks || []).length);
-    if (!titleEl || !btnEl || !stacks || !stacks.length) return;
+    if (!titleEl || !btnEl) return;
+
+    const applyActivity = (activity) => {
+      if (!activity) return false;
+      titleEl.textContent = activity.title || "Continue learning";
+      barWrap?.classList.remove("hidden");
+      const pct = Math.max(0, Math.min(100, Number(activity.pct || 0)));
+      if (barFill) barFill.style.width = `${pct}%`;
+      if (metaEl) metaEl.textContent = activity.meta || "Last visited";
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (arcEl) arcEl.setAttribute("stroke-dashoffset", String((113.1 - (113.1 * pct) / 100).toFixed(1)));
+      btnEl.textContent = "Resume →";
+      btnEl.onclick = () => window.bodhiResumeLastActivity?.();
+      return true;
+    };
+
+    const remembered = window.bodhiGetLastActivity?.();
+    if (applyActivity(remembered)) return;
+    if (!stacks || !stacks.length) return;
     let lastSlug = "";
     try { lastSlug = localStorage.getItem("bodhi_last_kaushal_slug") || ""; } catch (_) {}
     let top = (lastSlug && stacks.find((s) => s.slug === lastSlug)) || null;
@@ -218,6 +253,26 @@
       openKaushalStack(top.slug);
     };
   }
+
+  window.addEventListener("bodhi:last-activity", (e) => {
+    const titleEl = $("resumeTitle");
+    const barWrap = $("resumeBarWrap");
+    const barFill = $("resumeBarFill");
+    const metaEl = $("resumeMeta");
+    const btnEl = $("resumeBtn");
+    const pctEl = $("resumeRingPct");
+    const arcEl = $("resumeRingArc");
+    if (!titleEl || !btnEl || !e.detail) return;
+    titleEl.textContent = e.detail.title || "Continue learning";
+    barWrap?.classList.remove("hidden");
+    const pct = Math.max(0, Math.min(100, Number(e.detail.pct || 0)));
+    if (barFill) barFill.style.width = `${pct}%`;
+    if (metaEl) metaEl.textContent = e.detail.meta || "Last visited";
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (arcEl) arcEl.setAttribute("stroke-dashoffset", String((113.1 - (113.1 * pct) / 100).toFixed(1)));
+    btnEl.textContent = "Resume →";
+    btnEl.onclick = () => window.bodhiResumeLastActivity?.();
+  });
 
   async function loadKaushalLibrary() {
     const grid = $("kaushalCachedGrid");
@@ -307,6 +362,7 @@
       kActiveIdx = 0;
       showToast(kStack.cached ? "Course ready!" : "Course created!");
       renderKaushalCourse();
+      rememberKaushalActivity();
       loadKaushalLibrary();
     } catch (err) {
       if (grid) grid.innerHTML = origGridHtml;
@@ -318,7 +374,7 @@
     }
   }
 
-  async function openKaushalStack(slug) {
+  async function openKaushalStack(slug, targetModule = 0) {
     try {
       if (slug) localStorage.setItem("bodhi_last_kaushal_slug", slug);
       const resp = await fetch(`/api/kaushal/stacks/${encodeURIComponent(slug)}`, { headers: authHeaders() });
@@ -333,8 +389,9 @@
         final_test_score: null,
         ...(data.progress || {}),
       };
-      kActiveIdx = 0;
+      kActiveIdx = targetModule === "final" ? "final" : Number(targetModule || 0);
       renderKaushalCourse();
+      rememberKaushalActivity();
     } catch (err) {
       showToast(err.message);
     }
@@ -376,6 +433,7 @@
       b.addEventListener("click", () => {
         kActiveIdx = b.dataset.idx === "final" ? "final" : Number(b.dataset.idx);
         renderKaushalCourse();
+        rememberKaushalActivity();
       });
     });
   }
@@ -563,6 +621,7 @@
         kProgress = res.progress || kProgress;
         kProgress.quiz_answers = kProgress.quiz_answers || {};
         kProgress.quiz_answers[String(idx)] = answers;
+        rememberKaushalActivity();
         refreshKaushalRail();
         if (res.passed) {
           showToast(`Passed Module ${idx + 1} (${res.score}%)! Next module unlocked.`);
@@ -667,6 +726,7 @@
         }
         kProgress = res.progress || kProgress;
         kProgress.final_answers = answers;
+        rememberKaushalActivity();
         refreshKaushalRail();
         renderKaushalFinal(false);
         if (res.certificate) {
@@ -808,14 +868,25 @@
         )
         .join("");
       grid.querySelectorAll(".cached-card").forEach((b) => {
-        b.addEventListener("click", async () => {
-          const r2 = await fetch(`/api/griha/guides/${encodeURIComponent(b.dataset.slug)}`, { headers: authHeaders() });
-          const res = await r2.json();
-          if (r2.ok && res.guide) renderGrihaGuide(res.guide);
-        });
+        b.addEventListener("click", () => openGrihaGuide(b.dataset.slug));
       });
     } catch (_) {}
   }
+
+  async function openGrihaGuide(slug) {
+    if (!slug) return;
+    try {
+      const resp = await fetch(`/api/griha/guides/${encodeURIComponent(slug)}`, { headers: authHeaders() });
+      const data = await resp.json();
+      if (!resp.ok || !data.guide) throw new Error(data.detail || "Guide not found");
+      window.bodhiSwitchMode?.("griha");
+      renderGrihaGuide(data.guide);
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
+  window.bodhiOpenGrihaGuide = openGrihaGuide;
 
   async function submitGrihaRequest() {
     const task_name = $("grihaTaskInput")?.value.trim();
@@ -886,6 +957,13 @@
     const allergies = guide.allergy_notes || [];
     const items = guide.tools_or_ingredients || [];
     const steps = guide.steps || [];
+    window.bodhiRememberActivity?.({
+      mode: "griha",
+      id: guide.slug || "",
+      title: guide.title || "Griha Guide",
+      meta: "Last opened guide",
+      pct: 0,
+    });
 
     box.innerHTML = `
       <div class="guide-card">
@@ -1012,6 +1090,7 @@
 
   // ---- Wire DOM on load ----
   document.addEventListener("DOMContentLoaded", () => {
+    updateResumeStrip([]);
     initAuth();
 
     $("kaushalGenerateBtn")?.addEventListener("click", generateKaushalStack);
