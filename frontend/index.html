@@ -10,7 +10,7 @@
   <!-- Human-crafted typography: Fraunces (serif headings), Plus Jakarta Sans (UI), Noto Sans Devanagari -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Noto+Sans+Devanagari:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- Markdown + MathJax 3 (CHTML is faster & lighter than SVG for zero-lag scrolling!) -->
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
   <script>
@@ -32,64 +32,59 @@
     };
   </script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261228j" />
+  <link rel="stylesheet" href="/static/style.css?v=20261228r" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Grounded Left Sidebar (230px desktop, bottom nav on mobile) -->
-    <aside class="app-sidebar" aria-label="Primary navigation">
-      <div class="sidebar-brand">
-        <button class="brand-btn" id="homeLogoBtn" title="Back to Home" aria-label="Bodhi Home">
+  <div class="app-shell sculptural-shell">
+    <!-- Floating Top Island Command Bar -->
+    <header class="top-islands" aria-label="Primary navigation">
+      <button class="island-pill brand-island" id="homeLogoBtn" title="Back to Home" aria-label="Bodhi Home">
+        <span class="brand-logo-wrap">
           <img src="/brand/bodhi-logo-short.svg" alt="Bodhi बोधि" class="brand-logo" id="brandLogoImg" />
-          <span class="brand-wordmark">Bodhi <span class="deva-accent">बोधि</span></span>
-        </button>
-      </div>
+        </span>
+        <span class="brand-wordmark">Bodhi</span>
+        <span class="deva-accent">बोधि</span>
+      </button>
 
-      <nav class="sidebar-nav" aria-label="Learning sections">
+      <nav class="island-pill nav-dock" aria-label="Learning sections">
         <button class="mode-tab nav-item active" data-mode="home">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
           <span>Home</span>
         </button>
         <button class="mode-tab nav-item" data-mode="kaushal">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
           <span>Kaushal</span>
         </button>
         <button class="mode-tab nav-item" data-mode="griha">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           <span>Griha</span>
         </button>
         <button class="mode-tab nav-item" data-mode="spaces">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           <span>Pariksha</span>
         </button>
         <button class="mode-tab nav-item" data-mode="tutor">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
           <span>Tutor</span>
         </button>
       </nav>
 
-      <div class="sidebar-footer">
-        <button class="sidebar-doubt-btn" id="sidebarDoubtBtn" title="Ask a quick doubt">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <span>Ask a doubt</span>
+      <div class="island-pill util-island">
+        <button class="auth-btn avatar-pill" id="authBtn" title="Account &amp; Sync">
+          <span class="avatar-dot">G</span>
+          <span>Sign in</span>
         </button>
-        <div class="sidebar-user-row">
-          <button class="auth-btn" id="authBtn" title="Account &amp; Sync">
-            <span class="avatar-dot">G</span>
-            <span>Sign in</span>
-          </button>
-          <button class="theme-toggle" id="themeToggleBtn" title="Switch light / dark mode" aria-label="Toggle theme">
-            <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4"/>
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-            </svg>
-            <svg id="themeIconMoon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-            </svg>
-          </button>
-        </div>
+        <button class="theme-toggle theme-icon-btn" id="themeToggleBtn" title="Switch light / dark mode" aria-label="Toggle theme">
+          <svg id="themeIconSun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg id="themeIconMoon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
       </div>
-    </aside>
+    </header>
 
     <!-- Main Workspace Area -->
     <div class="app-main">
@@ -101,109 +96,219 @@
         <input type="text" class="crumb-rename-input hidden" id="crumbRenameInput" maxlength="80" aria-label="Rename Space" />
       </div>
 
-  <!-- LANDING PAGE (Learner Dashboard) -->
+  <!-- LANDING PAGE (Sculptural Learner Dashboard) -->
   <section id="view-home" class="mode-view active">
     <div class="landing">
       <div class="landing-inner">
-        <header class="dash-header">
-          <div>
-            <h1 class="dash-greeting">Welcome back, <span id="homeGreetingName">Learner</span></h1>
+        <!-- Asymmetric Hero Split -->
+        <div class="home-hero-split">
+          <div class="hero-copy-col">
+            <h1 class="hero-title">Welcome back,<br /><span class="hero-squiggle" id="homeGreetingName">Learner</span></h1>
             <p class="landing-tagline">Learn by doing, not just searching.</p>
-          </div>
-        </header>
-
-        <!-- Pick up where you left off -->
-        <div class="resume-strip" id="resumeStrip">
-          <div class="resume-info">
-            <span class="resume-eyebrow">Pick up where you left off</span>
-            <strong id="resumeTitle">Start your first skill stack or study space</strong>
-            <div class="resume-bar-wrap hidden" id="resumeBarWrap">
-              <div class="resume-bar"><div class="resume-bar-fill" id="resumeBarFill" style="width:0%"></div></div>
-              <span class="muted-xs" id="resumeMeta"></span>
+            <div class="hero-badges" aria-label="Live workspace counts">
+              <span class="hero-stat-pill stat-kaushal"><strong id="homeCountKaushal">0</strong> stacks</span>
+              <span class="hero-stat-pill stat-griha"><strong id="homeCountGriha">0</strong> guides</span>
+              <span class="hero-stat-pill stat-pariksha"><strong id="homeCountPariksha">0</strong> spaces</span>
             </div>
           </div>
-          <button class="btn-amber" id="resumeBtn">Explore Kaushal →</button>
+
+          <!-- Perforated Boarding-Pass Continue Ticket -->
+          <div class="resume-strip ticket-card" id="resumeStrip">
+            <div class="ticket-main">
+              <div class="ticket-ring" aria-hidden="true">
+                <svg viewBox="0 0 44 44">
+                  <circle class="ring-track" cx="22" cy="22" r="18" />
+                  <circle class="ring-fill" id="resumeRingArc" cx="22" cy="22" r="18" stroke-dasharray="113.1" stroke-dashoffset="113.1" />
+                </svg>
+                <span class="ring-pct" id="resumeRingPct">0%</span>
+              </div>
+              <div class="resume-info">
+                <span class="resume-eyebrow">Pick up where you left off</span>
+                <strong id="resumeTitle">Start your first skill stack or study space</strong>
+                <div class="resume-bar-wrap hidden" id="resumeBarWrap">
+                  <div class="resume-bar"><div class="resume-bar-fill" id="resumeBarFill" style="width:0%"></div></div>
+                  <span class="muted-xs" id="resumeMeta"></span>
+                </div>
+              </div>
+            </div>
+            <div class="ticket-stub">
+              <button class="btn-amber" id="resumeBtn">Explore Kaushal →</button>
+            </div>
+          </div>
         </div>
 
-        <!-- Asymmetric Workspace Grid -->
-        <div class="portal-grid">
-          <button class="portal-card portal-kaushal portal-wide" id="enterKaushalBtn">
-            <div class="portal-icon indigo-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="16 18 22 12 16 6"/>
-                <polyline points="8 6 2 12 8 18"/>
-              </svg>
-            </div>
-            <div class="portal-body">
-              <div class="portal-head">
-                <div>
-                  <h2>Kaushal</h2>
-                  <span class="portal-native">कौशल · Technology &amp; Skills</span>
-                </div>
-              </div>
-              <p>Master a tech skill step-by-step with hands-on tasks, quizzes, and a certificate.</p>
-            </div>
-            <span class="portal-cta indigo-cta">Open Kaushal →</span>
-          </button>
+        <!-- Tilted Marquee Ticker Ribbon -->
+        <div class="marquee-wrap" aria-hidden="true">
+          <div class="marquee-track">
+            <span>KAUSHAL · कौशल</span><span>★</span>
+            <span>GRIHA · गृह</span><span>★</span>
+            <span>PARIKSHA · परीक्षा</span><span>★</span>
+            <span>TUTOR · गुरु</span><span>★</span>
+            <span>LEARN BY DOING</span><span>★</span>
+            <span>KAUSHAL · कौशल</span><span>★</span>
+            <span>GRIHA · गृह</span><span>★</span>
+            <span>PARIKSHA · परीक्षा</span><span>★</span>
+            <span>TUTOR · गुरु</span><span>★</span>
+            <span>LEARN BY DOING</span><span>★</span>
+          </div>
+        </div>
 
-          <button class="portal-card portal-griha" id="enterGrihaBtn">
-            <div class="portal-icon sage-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 10.5 12 3l9 7.5"/>
-                <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/>
-                <path d="M9.5 21v-6a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6"/>
-              </svg>
-            </div>
-            <div class="portal-body">
-              <div class="portal-head">
+        <!-- Asymmetric 12-Col Sculptural Bento Playground (Redesigned 4 Cards) -->
+        <div class="sculpt-grid v2-bento">
+          <!-- CARD 1: KAUSHAL (7 cols) -->
+          <article class="v2-card v2-kaushal col-7">
+            <span class="v2-folder-tab">01 · <span class="font-deva">कौशल</span> · TECH</span>
+            <div class="v2-kaushal-split">
+              <div class="v2-kaushal-left">
                 <div>
-                  <h2>Griha</h2>
-                  <span class="portal-native">गृह · Home &amp; Everyday Living</span>
+                  <div class="v2-icon-chip" style="background:var(--hue-kaushal)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/><line x1="14" y1="5" x2="10" y2="19"/>
+                    </svg>
+                  </div>
+                  <h2 class="v2-card-title">Kaushal</h2>
+                  <p class="v2-card-desc">Master a tech skill step-by-step with hands-on tasks, quizzes, and a certificate.</p>
+                </div>
+                <button type="button" class="v2-cta-pill" id="enterKaushalBtn" style="background:var(--hue-kaushal)">Open Kaushal →</button>
+              </div>
+              <div class="v2-ide-window" aria-hidden="true">
+                <div class="v2-ide-head">
+                  <div class="v2-win-dots">
+                    <span style="background:#FF6B9D"></span>
+                    <span style="background:#FFC800"></span>
+                    <span style="background:#2CE59B"></span>
+                  </div>
+                  <span class="v2-ide-file">python_basics.md</span>
+                </div>
+                <div class="v2-ide-body">
+                  <div class="v2-pip-row">
+                    <div class="v2-pips"><span class="done"></span><span class="done"></span><span></span><span></span><span></span></div>
+                    <span class="v2-pip-label">modules</span>
+                  </div>
+                  <div class="v2-mod-row"><span>✓</span><span>Core Concepts</span></div>
+                  <div class="v2-mod-row current"><span>→</span><span>Hands-on Task</span></div>
+                  <div class="v2-mod-row"><span>○</span><span>Quiz &amp; Cert</span></div>
                 </div>
               </div>
-              <p>Step-by-step guides for cooking, organizing, and safe everyday fixes with built-in safety checks.</p>
             </div>
-            <span class="portal-cta sage-cta">Open Griha →</span>
-          </button>
+          </article>
 
-          <button class="portal-card portal-tutor" id="enterTutorBtn">
-            <div class="portal-icon terracotta-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <line x1="12" y1="19" x2="12" y2="22"/>
-              </svg>
-            </div>
-            <div class="portal-body">
-              <div class="portal-head">
-                <div>
-                  <h2>Tutor</h2>
-                  <span class="portal-native">गुरु · Visual Voice Teacher</span>
-                </div>
+          <!-- CARD 2: GRIHA (5 cols) -->
+          <article class="v2-card v2-griha col-5">
+            <span class="v2-peak-tape"><span class="font-deva">गृह</span> · LIVING</span>
+            <div class="v2-griha-head">
+              <div class="v2-icon-chip" style="background:var(--hue-griha)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/>
+                </svg>
               </div>
-              <p>Talk through tough concepts with a voice tutor that draws visual explanations as it speaks.</p>
+              <h2 class="v2-card-title">Griha</h2>
+              <p class="v2-card-desc">Step-by-step guides for cooking, organizing, and safe everyday fixes.</p>
             </div>
-            <span class="portal-cta terracotta-cta">Open Tutor →</span>
-          </button>
+            <div class="v2-polaroids" aria-hidden="true">
+              <div class="v2-polaroid">
+                <div class="v2-polaroid-thumb">
+                  <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+                    <path d="M13 10 Q11 6 14 4 M19 10 Q17 5 20 3 M24 11 Q23 7 25 5" stroke="var(--hue-griha)" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M8 14 H26 L24 27 Q23 30 20 30 H14 Q11 30 10 27 Z" fill="#FFC800" stroke="#12131A" stroke-width="2"/>
+                    <path d="M26 17 Q31 17 30 22 Q29 25 25 25" stroke="#12131A" stroke-width="2" fill="none"/>
+                  </svg>
+                </div>
+                <div class="v2-polaroid-name">Masala Chai</div>
+                <div class="v2-polaroid-tag">Kitchen</div>
+              </div>
+              <div class="v2-polaroid">
+                <div class="v2-polaroid-thumb">
+                  <svg width="30" height="30" viewBox="0 0 36 36" fill="none">
+                    <path d="M18 4 L29 9 V18 C29 24.5 24 29 18 31.5 C12 29 7 24.5 7 18 V9 Z" fill="#2CE59B" stroke="#12131A" stroke-width="2"/>
+                    <path d="M13.5 18 L16.8 21.3 L23 14.5" stroke="#12131A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="v2-polaroid-name">Fan Blades</div>
+                <div class="v2-polaroid-tag">Safe Fix ✓</div>
+              </div>
+            </div>
+            <button type="button" class="v2-cta-pill" id="enterGrihaBtn" style="background:var(--hue-griha)">Open Griha →</button>
+          </article>
 
-          <button class="portal-card portal-spaces portal-wide" id="enterParikshaBtn">
-            <div class="portal-icon marigold-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          <!-- CARD 3: TUTOR (5 cols) -->
+          <article class="v2-card v2-tutor col-5">
+            <div class="v2-tutor-top">
+              <span class="v2-badge-solid" style="background:var(--hue-tutor)"><span class="font-deva">गुरु</span> · VOICE TUTOR</span>
+              <span class="v2-status-pill"><span class="v2-pulse-dot"></span> Visual Canvas</span>
+            </div>
+            <div class="v2-voice-strip" aria-hidden="true">
+              <div class="v2-mic-orb">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                  <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/>
+                </svg>
+              </div>
+              <div class="v2-eq-wave">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+            <div class="v2-sketch-pad" aria-hidden="true">
+              <span class="v2-sketch-cmd">draw: binary_search()</span>
+              <svg viewBox="0 0 320 62" width="100%" height="58">
+                <g font-family="JetBrains Mono" font-size="11" font-weight="700" text-anchor="middle">
+                  <rect x="26" y="18" width="44" height="30" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+                  <text x="48" y="37" fill="var(--text)">2</text>
+                  <rect x="82" y="18" width="44" height="30" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+                  <text x="104" y="37" fill="var(--text)">5</text>
+                  <rect x="138" y="18" width="44" height="30" rx="7" fill="#B388FF" stroke="#12131A" stroke-width="2"/>
+                  <text x="160" y="37" fill="#12131A">8</text>
+                  <rect x="194" y="18" width="44" height="30" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+                  <text x="216" y="37" fill="var(--text)">12</text>
+                  <rect x="250" y="18" width="44" height="30" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
+                  <text x="272" y="37" fill="var(--text)">19</text>
+                  <text x="160" y="10" font-size="9.5" fill="var(--accent-tutor)">mid = 8</text>
+                </g>
               </svg>
             </div>
-            <div class="portal-body">
-              <div class="portal-head">
-                <div>
-                  <h2>Pariksha</h2>
-                  <span class="portal-native">परीक्षा · Examination Studio</span>
+            <div>
+              <h2 class="v2-card-title" style="margin-top:2px">Tutor</h2>
+              <p class="v2-card-desc">Talk through tough concepts with a voice tutor that draws visual explanations as it speaks.</p>
+            </div>
+            <button type="button" class="v2-cta-pill" id="enterTutorBtn" style="background:var(--hue-tutor)">Open Tutor →</button>
+          </article>
+
+          <!-- CARD 4: PARIKSHA (7 cols) -->
+          <div class="v2-pariksha-wrap col-7">
+            <div class="v2-pariksha-sheet" aria-hidden="true"></div>
+            <article class="v2-card v2-pariksha">
+              <div class="v2-spiral-col" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="v2-pariksha-split">
+                <div class="v2-pariksha-left">
+                  <div>
+                    <div class="v2-pariksha-badges">
+                      <div class="v2-icon-chip" style="background:var(--hue-pariksha)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                          <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><line x1="8" y1="8" x2="15" y2="8"/><line x1="8" y1="12" x2="15" y2="12"/>
+                        </svg>
+                      </div>
+                      <span class="v2-badge-solid v2-stamp-tilt" style="background:var(--hue-pariksha)"><span class="font-deva">परीक्षा</span> · EXAMS</span>
+                    </div>
+                    <h2 class="v2-card-title">Pariksha</h2>
+                    <p class="v2-card-desc">Turn textbooks and PDFs into revision notes, flashcards, audio recaps, and practice tests.</p>
+                    <div class="v2-cap-chips">
+                      <span>PDF Notes</span><span>Flashcards</span><span>Mock Tests</span>
+                    </div>
+                  </div>
+                  <button type="button" class="v2-cta-pill" id="enterParikshaBtn" style="background:var(--hue-pariksha)">Open Pariksha →</button>
+                </div>
+                <div class="v2-flash-card" aria-hidden="true">
+                  <div class="v2-flash-back"></div>
+                  <div class="v2-flash-front">
+                    <span class="v2-flash-kicker">FLASHCARD</span>
+                    <div class="v2-flash-q">Merge Sort time complexity?</div>
+                    <span class="v2-flash-ans">O(n log n)</span>
+                  </div>
                 </div>
               </div>
-              <p>Turn your textbooks and PDFs into revision notes, flashcards, audio recaps, and practice tests.</p>
-            </div>
-            <span class="portal-cta marigold-cta">Open Pariksha →</span>
-          </button>
+            </article>
+          </div>
         </div>
       </div>
     </div>
@@ -901,18 +1006,15 @@
         <input type="text" id="newSpaceName" class="text-input" placeholder="e.g. Classical Mechanics, Polity Notes, ML Papers" maxlength="80" />
       </div>
       <div class="field-stack">
-        <label class="field-lbl">Short note (optional)</label>
-        <input type="text" id="newSpaceDesc" class="text-input" placeholder="What are you learning in this Space?" maxlength="200" />
-      </div>
-      <div class="field-stack">
-        <label class="field-lbl">Accent</label>
-        <div class="swatch-row" id="accentSwatches">
-          <button class="swatch active" data-color="#f6b25e" style="background:#f6b25e"></button>
-          <button class="swatch" data-color="#38bdf8" style="background:#38bdf8"></button>
-          <button class="swatch" data-color="#34d399" style="background:#34d399"></button>
-          <button class="swatch" data-color="#fb7185" style="background:#fb7185"></button>
-          <button class="swatch" data-color="#a78bfa" style="background:#a78bfa"></button>
-          <button class="swatch" data-color="#f97316" style="background:#f97316"></button>
+        <label class="field-lbl">Tags (comma separated)</label>
+        <input type="text" id="newSpaceTags" class="text-input" placeholder="e.g. Exam, Revision, Physics, PYQs" maxlength="160" />
+        <div class="tag-preset-row" id="spaceTagPresets">
+          <button type="button" class="tag-preset-btn" data-tag="Exam">Exam</button>
+          <button type="button" class="tag-preset-btn" data-tag="Revision">Revision</button>
+          <button type="button" class="tag-preset-btn" data-tag="Notes">Notes</button>
+          <button type="button" class="tag-preset-btn" data-tag="PYQs">PYQs</button>
+          <button type="button" class="tag-preset-btn" data-tag="Lab">Lab</button>
+          <button type="button" class="tag-preset-btn" data-tag="Project">Project</button>
         </div>
       </div>
       <div class="modal-actions">
@@ -1045,11 +1147,16 @@
   <div class="toast hidden" id="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/static/app.js?v=20261227e"></script>
-  <script src="/static/modules.js?v=20261227e"></script>
+  <script src="/static/app.js?v=20261228r"></script>
+  <script src="/static/modules.js?v=20261228r"></script>
   <script src="/static/exam_mode.js?v=20261227"></script>
   <script src="/static/doubt.js?v=20261228j"></script>
   <script src="/static/tutor.js?v=20261227e"></script>
   <script src="/static/atmosphere.js?v=20261228j"></script>
+  <!-- Floating Doubt Button (Bottom-Right Everywhere) -->
+  <button class="floating-doubt-btn" id="sidebarDoubtBtn" title="Ask a quick doubt" aria-label="Ask a doubt">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span>Doubt?</span>
+  </button>
 </body>
 </html>

@@ -54,7 +54,8 @@
   // Modals
   const createSpaceModal = $("createSpaceModal");
   const newSpaceName = $("newSpaceName");
-  const newSpaceDesc = $("newSpaceDesc");
+  const newSpaceTags = $("newSpaceTags");
+  const spaceTagPresets = $("spaceTagPresets");
   const textModal = $("textModal");
   const textModalTitle = $("textModalTitle");
   const textModalBody = $("textModalBody");
@@ -569,6 +570,7 @@
   // ---- Spaces Hub (instant cache render + background sync + shimmer skeletons) ----
   function renderSpaceCards(list) {
     hubSpaceCount.textContent = String(list.length);
+    if ($("homeCountPariksha")) $("homeCountPariksha").textContent = String(list.length);
     spacesGrid.innerHTML = "";
     $("parikshaEmptyStrip")?.classList.toggle("hidden", list.length > 0);
 
@@ -602,7 +604,7 @@
         tCard.addEventListener("click", () => {
           openCreateSpaceModal();
           if (newSpaceName) newSpaceName.value = tpl.name;
-          if (newSpaceDesc) newSpaceDesc.value = tpl.desc;
+          if (newSpaceTags) newSpaceTags.value = tpl.name.includes("Exam") ? "Exam, Revision, PYQs" : "Notes, Quiz";
         });
         spacesGrid.appendChild(tCard);
       }
@@ -611,16 +613,24 @@
     for (const sp of list) {
       const card = document.createElement("div");
       card.className = "space-card";
-      card.style.setProperty("--card-accent", sp.accent || "#f6b25e");
+      card.style.setProperty("--card-accent", "#FF6B9D");
       const initial = (sp.name || "B").charAt(0).toUpperCase();
+      const rawTags = String(sp.description || "")
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .slice(0, 4);
+      const tagsHtml = rawTags.length
+        ? `<div class="space-tags-row">${rawTags.map((t) => `<span class="space-tag-pill">${escapeHtml(t)}</span>`).join("")}</div>`
+        : `<div class="space-tags-row"><span class="space-tag-pill space-tag-empty">General</span></div>`;
       card.innerHTML = `
         <div>
           <div class="space-card-top">
-            <div class="space-icon-dot" style="background:${escapeHtml(sp.accent || "#f6b25e")}">${escapeHtml(initial)}</div>
+            <div class="space-icon-dot" style="background:#FF6B9D;color:#12131A">${escapeHtml(initial)}</div>
             <button class="space-del-btn" title="Delete Space" data-del="${sp.id}">×</button>
           </div>
           <h3>${escapeHtml(sp.name)}</h3>
-          <p>${escapeHtml(sp.description || "PDF study workspace")}</p>
+          ${tagsHtml}
         </div>
         <div class="space-card-meta">
           <span>${sp.source_count} source${sp.source_count === 1 ? "" : "s"}</span>
@@ -705,18 +715,36 @@
 
   function openCreateSpaceModal() {
     newSpaceName.value = "";
-    newSpaceDesc.value = "";
+    if (newSpaceTags) newSpaceTags.value = "";
+    spaceTagPresets?.querySelectorAll(".tag-preset-btn").forEach((b) => b.classList.remove("active"));
     createSpaceModal.classList.remove("hidden");
     newSpaceName.focus();
   }
 
+  spaceTagPresets?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".tag-preset-btn");
+    if (!btn || !newSpaceTags) return;
+    const tag = btn.dataset.tag;
+    const parts = newSpaceTags.value.split(",").map((s) => s.trim()).filter(Boolean);
+    const idx = parts.findIndex((p) => p.toLowerCase() === tag.toLowerCase());
+    if (idx >= 0) {
+      parts.splice(idx, 1);
+      btn.classList.remove("active");
+    } else {
+      parts.push(tag);
+      btn.classList.add("active");
+    }
+    newSpaceTags.value = parts.join(", ");
+  });
+
   async function createSpaceSubmit() {
     const name = newSpaceName.value.trim();
     if (!name) { newSpaceName.focus(); return; }
+    const tags = newSpaceTags ? newSpaceTags.value.trim() : "";
     const resp = await fetch("/api/spaces", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, description: newSpaceDesc.value.trim(), accent: chosenAccent }),
+      body: JSON.stringify({ name, description: tags, accent: "#FF6B9D" }),
     });
     if (!resp.ok) { toast("Could not create Space"); return; }
     const sp = await resp.json();
