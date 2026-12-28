@@ -86,6 +86,11 @@
   // Make Doubt FAB draggable (tap = open/close, drag = float anywhere)
   let fabDrag = null;
   let fabMoved = false;
+  let suppressFabClick = false;
+
+  function toggleDrawer() {
+    drawer.classList.contains("hidden") ? openDrawer(false) : closeDrawer();
+  }
 
   fab.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -130,11 +135,14 @@
   fab.addEventListener("pointerup", (e) => {
     const wasDrag = fabMoved;
     endFabDrag(e);
-    if (!wasDrag) {
-      drawer.classList.contains("hidden") ? openDrawer(false) : closeDrawer();
-    }
+    suppressFabClick = true;
+    if (!wasDrag) toggleDrawer();
+    setTimeout(() => { suppressFabClick = false; }, 0);
   });
   fab.addEventListener("pointercancel", endFabDrag);
+  fab.addEventListener("click", () => {
+    if (!suppressFabClick) toggleDrawer();
+  });
 
   // Make Doubt Drawer window floating & draggable via its header
   let winDrag = null;

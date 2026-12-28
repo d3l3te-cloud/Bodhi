@@ -3437,9 +3437,25 @@ html[data-theme="light"] .space-card-skeleton .sk-line {
   border-color: #22d3ee;
   color: #67e8f9;
 }
-@media (max-width: 680px) {
-  .doubt-fab { right: 14px; bottom: 16px; padding: 9px 13px; }
-  .doubt-drawer { right: 10px; left: 10px; width: auto; bottom: 68px; max-height: 70dvh; }
+@media (max-width: 860px) {
+  .doubt-fab {
+    display: inline-flex !important;
+    right: 14px;
+    bottom: calc(112px + env(safe-area-inset-bottom));
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    justify-content: center;
+    font-size: 20px;
+  }
+  .doubt-fab-lbl { display: none; }
+  .doubt-drawer {
+    right: 10px;
+    left: 10px;
+    width: auto;
+    bottom: calc(112px + env(safe-area-inset-bottom));
+    max-height: 70dvh;
+  }
   .doubt-composer input { font-size: 16px; }
 }
 
@@ -4307,9 +4323,30 @@ html[data-theme="dark"] .k-card-cta { color: #A5B4FC; }
     gap: 6px;
   }
   .sidebar-brand, .sidebar-doubt-btn { display: none; }
-  .sidebar-nav { flex-direction: row; justify-content: space-around; gap: 2px; }
-  .nav-item { flex-direction: column; gap: 2px; padding: 6px 8px; font-size: 11px; justify-content: center; }
-  .sidebar-footer { padding-top: 0; border-top: none; }
+  .sidebar-nav {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 2px;
+  }
+  .nav-item {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 8px;
+    font-size: 11px;
+    justify-content: center;
+  }
+  .sidebar-footer {
+    flex: 0 0 auto;
+    padding-top: 0;
+    border-top: none;
+  }
+  .sidebar-user-row { gap: 4px; }
+  .sidebar-user-row .auth-btn { flex: 0 0 auto; }
   .sidebar-user-row .auth-btn > span:last-child { display: none; }
   .portal-grid { grid-template-columns: 1fr; }
   .portal-card, .portal-card.portal-wide { grid-column: span 1; }
@@ -4879,4 +4916,241 @@ html[data-theme="dark"] .tutor-dock {
   background: #262330 !important;
   border: 2.5px solid #0B0A0E !important;
   box-shadow: 4px 4px 0 #0B0A0E !important;
+}
+
+/* ===================== 5-HUE NEUBRUTALIST PALETTE (LIGHT & DARK) ===================== */
+:root {
+  --hue-brand: #FFC800;
+  --hue-kaushal: #7094FF;
+  --hue-griha: #2CE59B;
+  --hue-pariksha: #FF6B9D;
+  --hue-tutor: #B388FF;
+  --on-accent: #12131A;
+}
+
+html[data-theme="light"] {
+  --canvas: #FAF9F6;
+  --canvas-dots: #D8D4CA;
+  --sidebar-bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --panel: #FFFFFF;
+  --panel-alt: #FAF9F6;
+  --surface-2: #F2F0EA;
+  --border: #12131A;
+  --border-strong: #12131A;
+  --text: #12131A;
+  --heading: #12131A;
+  --muted: #4B5265;
+  --shadow-nb: 4px 4px 0 #12131A;
+
+  --card-brand: #FFF0B3;
+  --card-kaushal: #DCE6FF;
+  --card-griha: #CCFBE6;
+  --card-pariksha: #FFD9E7;
+  --card-tutor: #EAE0FF;
+
+  --accent-brand: #9A5000;
+  --accent-kaushal: #2447E0;
+  --accent-griha: #036B4B;
+  --accent-pariksha: #BE124E;
+  --accent-tutor: #6D28D9;
+
+  --wash-kaushal: #F3F6FF;
+  --wash-griha: #F1FCF7;
+  --wash-pariksha: #FFF4F8;
+  --wash-tutor: #F6F2FF;
+}
+
+html[data-theme="dark"] {
+  --canvas: #0F111A;
+  --canvas-dots: #252B42;
+  --sidebar-bg: #131622;
+  --surface: #181C2B;
+  --panel: #181C2B;
+  --panel-alt: #131622;
+  --surface-2: #22273D;
+  --border: #313854;
+  --border-strong: #313854;
+  --text: #F8FAFC;
+  --heading: #F8FAFC;
+  --muted: #B4BCD0;
+  --shadow-nb: 4px 4px 0 #07080D;
+
+  --card-brand: color-mix(in srgb, #FFC800 10%, #181C2B);
+  --card-kaushal: color-mix(in srgb, #7094FF 12%, #181C2B);
+  --card-griha: color-mix(in srgb, #2CE59B 10%, #181C2B);
+  --card-pariksha: color-mix(in srgb, #FF6B9D 11%, #181C2B);
+  --card-tutor: color-mix(in srgb, #B388FF 12%, #181C2B);
+
+  --accent-brand: #FFD43B;
+  --accent-kaushal: #8AA8FF;
+  --accent-griha: #47F0A8;
+  --accent-pariksha: #FF82AD;
+  --accent-tutor: #C39FFF;
+
+  --wash-kaushal: #0F1220;
+  --wash-griha: #0C1514;
+  --wash-pariksha: #17101B;
+  --wash-tutor: #141021;
+}
+
+/* Dotted canvas background in both modes */
+html[data-theme="light"] .app-shell,
+html[data-theme="dark"] .app-shell {
+  background-color: var(--mood-bg, var(--canvas)) !important;
+  background-image: radial-gradient(var(--canvas-dots) 1.5px, transparent 1.5px) !important;
+  background-size: 24px 24px !important;
+}
+
+/* Sub-page washes */
+html[data-theme="light"] #view-kaushal .section-hub { background-color: var(--wash-kaushal) !important; }
+html[data-theme="light"] #view-griha .section-hub { background-color: var(--wash-griha) !important; }
+html[data-theme="light"] #view-spaces .spaces-hub { background-color: var(--wash-pariksha) !important; }
+html[data-theme="light"] #view-tutor .tutor-shell {
+  background-color: var(--wash-tutor) !important;
+  background-image: radial-gradient(var(--canvas-dots) 1.5px, transparent 1.5px) !important;
+  background-size: 22px 22px !important;
+}
+html[data-theme="dark"] #view-kaushal .section-hub { background-color: var(--wash-kaushal) !important; }
+html[data-theme="dark"] #view-griha .section-hub { background-color: var(--wash-griha) !important; }
+html[data-theme="dark"] #view-spaces .spaces-hub { background-color: var(--wash-pariksha) !important; }
+html[data-theme="dark"] #view-tutor .tutor-shell {
+  background-color: var(--wash-tutor) !important;
+  background-image: radial-gradient(var(--canvas-dots) 1.5px, transparent 1.5px) !important;
+  background-size: 22px 22px !important;
+}
+
+/* Sidebar */
+html[data-theme="light"] .app-sidebar,
+html[data-theme="dark"] .app-sidebar {
+  background: var(--sidebar-bg) !important;
+  border-right: 2px solid var(--border) !important;
+}
+
+/* Active nav pills: dark #12131A text/icons on vivid fill in BOTH modes */
+html[data-theme="light"] .nav-item[data-mode="home"].active,
+html[data-theme="dark"] .nav-item[data-mode="home"].active {
+  background: var(--hue-brand) !important; color: var(--on-accent) !important;
+  border: 2px solid var(--border) !important; box-shadow: var(--shadow-nb) !important;
+}
+html[data-theme="light"] .nav-item[data-mode="kaushal"].active,
+html[data-theme="dark"] .nav-item[data-mode="kaushal"].active {
+  background: var(--hue-kaushal) !important; color: var(--on-accent) !important;
+  border: 2px solid var(--border) !important; box-shadow: var(--shadow-nb) !important;
+}
+html[data-theme="light"] .nav-item[data-mode="griha"].active,
+html[data-theme="dark"] .nav-item[data-mode="griha"].active {
+  background: var(--hue-griha) !important; color: var(--on-accent) !important;
+  border: 2px solid var(--border) !important; box-shadow: var(--shadow-nb) !important;
+}
+html[data-theme="light"] .nav-item[data-mode="spaces"].active,
+html[data-theme="dark"] .nav-item[data-mode="spaces"].active {
+  background: var(--hue-pariksha) !important; color: var(--on-accent) !important;
+  border: 2px solid var(--border) !important; box-shadow: var(--shadow-nb) !important;
+}
+html[data-theme="light"] .nav-item[data-mode="tutor"].active,
+html[data-theme="dark"] .nav-item[data-mode="tutor"].active {
+  background: var(--hue-tutor) !important; color: var(--on-accent) !important;
+  border: 2px solid var(--border) !important; box-shadow: var(--shadow-nb) !important;
+}
+html[data-theme="light"] .nav-item.active svg,
+html[data-theme="dark"] .nav-item.active svg { color: var(--on-accent) !important; stroke: var(--on-accent) !important; }
+
+/* Home cards & global resume banner */
+html[data-theme="light"] .resume-strip,
+html[data-theme="dark"] .resume-strip {
+  background: var(--card-brand) !important;
+  border: 2px solid var(--border) !important;
+  box-shadow: var(--shadow-nb) !important;
+}
+html[data-theme="light"] .portal-kaushal,
+html[data-theme="dark"] .portal-kaushal { background: var(--card-kaushal) !important; border: 2px solid var(--border) !important; }
+html[data-theme="light"] .portal-griha,
+html[data-theme="dark"] .portal-griha { background: var(--card-griha) !important; border: 2px solid var(--border) !important; }
+html[data-theme="light"] .portal-spaces,
+html[data-theme="dark"] .portal-spaces { background: var(--card-pariksha) !important; border: 2px solid var(--border) !important; }
+html[data-theme="light"] .portal-tutor,
+html[data-theme="dark"] .portal-tutor { background: var(--card-tutor) !important; border: 2px solid var(--border) !important; }
+
+/* Dark mode Home cards: solid vivid icon boxes with #12131A icons + colored offset shadows */
+html[data-theme="dark"] .portal-kaushal { box-shadow: 4px 4px 0 var(--hue-kaushal) !important; }
+html[data-theme="dark"] .portal-griha { box-shadow: 4px 4px 0 var(--hue-griha) !important; }
+html[data-theme="dark"] .portal-spaces { box-shadow: 4px 4px 0 var(--hue-pariksha) !important; }
+html[data-theme="dark"] .portal-tutor { box-shadow: 4px 4px 0 var(--hue-tutor) !important; }
+html[data-theme="dark"] .portal-kaushal .portal-icon { background: var(--hue-kaushal) !important; color: var(--on-accent) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] .portal-griha .portal-icon { background: var(--hue-griha) !important; color: var(--on-accent) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] .portal-spaces .portal-icon { background: var(--hue-pariksha) !important; color: var(--on-accent) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] .portal-tutor .portal-icon { background: var(--hue-tutor) !important; color: var(--on-accent) !important; border-color: var(--border) !important; }
+
+/* Accent text/links in both modes */
+.portal-kaushal .portal-cta, .indigo-cta, .deva-accent-indigo, .k-card-cta { color: var(--accent-kaushal) !important; }
+.portal-griha .portal-cta, .sage-cta, .deva-accent-sage { color: var(--accent-griha) !important; }
+.portal-spaces .portal-cta, .marigold-cta, .deva-accent-marigold { color: var(--accent-pariksha) !important; }
+.portal-tutor .portal-cta, .terracotta-cta { color: var(--accent-tutor) !important; }
+.resume-eyebrow { color: var(--accent-brand) !important; }
+
+/* Lock inner controls to workspace hue (#12131A text on ALL vivid fills) */
+#resumeBtn,
+#authGateOverlay #gateGoogleBtn {
+  background: var(--hue-brand) !important;
+  color: var(--on-accent) !important;
+  border: 2px solid var(--border) !important;
+  border-bottom: 4px solid var(--border) !important;
+}
+#kaushalGenerateBtn {
+  background: var(--hue-kaushal) !important;
+  color: var(--on-accent) !important;
+  border: 2px solid var(--border) !important;
+  border-bottom: 4px solid var(--border) !important;
+}
+#grihaGenerateBtn,
+#grihaTypeGroup .seg.active {
+  background: var(--hue-griha) !important;
+  color: var(--on-accent) !important;
+  border-color: var(--border) !important;
+}
+#hubNewSpaceBtn,
+.space-card-template .tag-pill.amber,
+#view-spaces .p-step-num {
+  background: var(--hue-pariksha) !important;
+  color: var(--on-accent) !important;
+  border-color: var(--border) !important;
+}
+#tutorMicBtn,
+#tutorSendBtn {
+  background: var(--hue-tutor) !important;
+  color: var(--on-accent) !important;
+  border: 2px solid var(--border) !important;
+}
+
+/* 4px solid top accent bar on sub-page cards + colored border & offset shadow on hover */
+#kaushalCachedGrid .cached-card {
+  background: var(--surface) !important;
+  border: 2px solid var(--border) !important;
+  border-top: 4px solid var(--hue-kaushal) !important;
+  box-shadow: var(--shadow-nb) !important;
+}
+#kaushalCachedGrid .cached-card:hover {
+  border-color: var(--hue-kaushal) !important;
+  box-shadow: 4px 4px 0 var(--hue-kaushal) !important;
+}
+#grihaCachedGrid .cached-card {
+  background: var(--surface) !important;
+  border: 2px solid var(--border) !important;
+  border-top: 4px solid var(--hue-griha) !important;
+  box-shadow: var(--shadow-nb) !important;
+}
+#grihaCachedGrid .cached-card:hover {
+  border-color: var(--hue-griha) !important;
+  box-shadow: 4px 4px 0 var(--hue-griha) !important;
+}
+#spacesGrid .space-card:not(.space-card-new) {
+  background: var(--surface) !important;
+  border: 2px solid var(--border) !important;
+  border-top: 4px solid var(--hue-pariksha) !important;
+  box-shadow: var(--shadow-nb) !important;
+}
+#spacesGrid .space-card:not(.space-card-new):hover {
+  border-color: var(--hue-pariksha) !important;
+  box-shadow: 4px 4px 0 var(--hue-pariksha) !important;
 }
