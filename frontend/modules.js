@@ -180,8 +180,25 @@
     const barFill = $("resumeBarFill");
     const metaEl = $("resumeMeta");
     const btnEl = $("resumeBtn");
+    const pctEl = $("resumeRingPct");
+    const arcEl = $("resumeRingArc");
+    if ($("homeCountKaushal")) $("homeCountKaushal").textContent = String((stacks || []).length);
     if (!titleEl || !btnEl || !stacks || !stacks.length) return;
-    const top = stacks[0];
+    let lastSlug = "";
+    try { lastSlug = localStorage.getItem("bodhi_last_kaushal_slug") || ""; } catch (_) {}
+    let top = (lastSlug && stacks.find((s) => s.slug === lastSlug)) || null;
+    if (!top) {
+      top = stacks.reduce((best, cur) => {
+        let curDone = 0, bestDone = 0;
+        try {
+          const cs = JSON.parse(localStorage.getItem(`bodhi_k_prog_${cur.slug}`) || "null");
+          if (cs && Array.isArray(cs.passed_modules)) curDone = cs.passed_modules.length;
+          const bs = JSON.parse(localStorage.getItem(`bodhi_k_prog_${best.slug}`) || "null");
+          if (bs && Array.isArray(bs.passed_modules)) bestDone = bs.passed_modules.length;
+        } catch (_) {}
+        return curDone > bestDone ? cur : best;
+      }, stacks[0]);
+    }
     const total = Number(top.module_count || 5);
     let doneCount = 0;
     try {
@@ -193,6 +210,8 @@
     barWrap?.classList.remove("hidden");
     if (barFill) barFill.style.width = `${pct}%`;
     if (metaEl) metaEl.textContent = `${doneCount} of ${total} modules completed`;
+    if (pctEl) pctEl.textContent = `${doneCount}/${total}`;
+    if (arcEl) arcEl.setAttribute("stroke-dashoffset", String((113.1 - (113.1 * pct) / 100).toFixed(1)));
     btnEl.textContent = doneCount > 0 ? "Resume →" : "Start →";
     btnEl.onclick = () => {
       window.bodhiSwitchMode?.("kaushal");
@@ -301,6 +320,7 @@
 
   async function openKaushalStack(slug) {
     try {
+      if (slug) localStorage.setItem("bodhi_last_kaushal_slug", slug);
       const resp = await fetch(`/api/kaushal/stacks/${encodeURIComponent(slug)}`, { headers: authHeaders() });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || "Not found");
@@ -775,6 +795,7 @@
       const data = await resp.json();
       const guides = data.guides || [];
       countEl.textContent = String(guides.length);
+      if ($("homeCountGriha")) $("homeCountGriha").textContent = String(guides.length);
       grid.innerHTML = guides
         .map(
           (g) => `
