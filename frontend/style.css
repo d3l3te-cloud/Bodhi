@@ -2414,6 +2414,162 @@ html[data-theme="light"] .portal-pill.beta {
   height: 100%;
   display: block;
 }
+.tutor-widget-host {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 18px 24px;
+}
+.tutor-widget-shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.tutor-widget-title {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(16px, 2vw, 22px);
+  color: var(--heading);
+}
+.tutor-widget-stage {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tutor-widget-caption {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.tutor-widget-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(52px, 74px));
+  justify-content: center;
+  gap: clamp(7px, 1.2vw, 14px);
+  width: 100%;
+}
+.tutor-matrix-cell {
+  position: relative;
+  min-height: 70px;
+  border: 2px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: clamp(15px, 2vw, 22px);
+  font-weight: 800;
+  transition: opacity 0.24s ease, transform 0.24s ease, border-color 0.24s ease;
+}
+.tutor-matrix-cell small {
+  position: absolute;
+  bottom: 5px;
+  font-size: 9px;
+  color: var(--muted);
+}
+.tutor-matrix-cell.is-highlight {
+  border-color: var(--amber);
+  transform: translateY(-5px);
+  box-shadow: 0 8px 24px rgba(246,178,94,0.18);
+}
+.tutor-matrix-cell.is-found {
+  border-color: #34d399;
+  background: rgba(52,211,153,0.14);
+}
+.tutor-matrix-cell.is-dim {
+  opacity: 0.25;
+}
+.tutor-widget-pointers {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.tutor-widget-pointers span {
+  border: 1px solid var(--pointer-color);
+  color: var(--pointer-color);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.tutor-widget-svg,
+.tutor-widget-canvas {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+}
+.tutor-graph-link,
+.tutor-tree-link {
+  fill: none;
+  stroke: rgba(247,245,240,0.38);
+  stroke-width: 2.5;
+}
+.tutor-graph-link.is-active {
+  stroke: var(--amber);
+  stroke-width: 5;
+}
+.tutor-graph-link-label {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-anchor: middle;
+}
+.tutor-graph-node circle,
+.tutor-tree-node circle {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 2.5;
+}
+.tutor-graph-node.is-highlight circle {
+  stroke: var(--amber);
+  stroke-width: 5;
+}
+.tutor-graph-node text,
+.tutor-tree-node text {
+  fill: var(--heading);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+}
+.tutor-graph-node .tutor-graph-sublabel {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+.tutor-widget-dom-graph {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  max-width: 760px;
+}
+.tutor-widget-dom-node {
+  min-width: 78px;
+  padding: 14px 18px;
+  border: 2px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--heading);
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-align: center;
+}
+.tutor-widget-dom-edge {
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
 .tutor-mini-orb {
   position: absolute;
   top: 10px;
@@ -2946,7 +3102,7 @@ html[data-theme="light"] .ep-row:hover { background: #ffffff; }
   }
 }
 
-/* ===================== PARIKSHA — EXAM MODE STUDY BUDDY ===================== */
+/* ===================== PARIKSHAN — EXAM MODE STUDY BUDDY ===================== */
 /* Single smooth-scrolling page so results are NEVER compressed into a tiny box! */
 #panel-exam.active {
   display: block;
@@ -3293,7 +3449,7 @@ html[data-theme="light"] .ep-row:hover { background: #ffffff; }
   color: #14110b;
 }
 
-/* Pariksha Spaces Hub Syncing Pill & Shimmer Skeleton Cards */
+/* Parikshan Spaces Hub Syncing Pill & Shimmer Skeleton Cards */
 .hub-sync-pill {
   display: inline-flex;
   align-items: center;
@@ -4255,8 +4411,8 @@ html[data-theme="dark"] .k-card-cta { color: #A5B4FC; }
 }
 .flow-lbl { font-size: 12.5px; font-weight: 500; line-height: 1.3; }
 
-/* Pariksha 3-Step Onboarding Strip */
-.pariksha-empty-strip {
+/* Parikshan 3-Step Onboarding Strip */
+.parikshan-empty-strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
@@ -4352,7 +4508,7 @@ html[data-theme="dark"] .k-card-cta { color: #A5B4FC; }
   .portal-card, .portal-card.portal-wide { grid-column: span 1; }
   .griha-guide-layout { grid-template-columns: 1fr; }
   .griha-guide-layout .flowchart-wrap { position: static; }
-  .pariksha-empty-strip { grid-template-columns: 1fr; }
+  .parikshan-empty-strip { grid-template-columns: 1fr; }
 }
 
 /* ===================== FAMILY × ANYTYPE × POSTHOG POLISH LAYER ===================== */
@@ -4923,7 +5079,7 @@ html[data-theme="dark"] .tutor-dock {
   --hue-brand: #FFC800;
   --hue-kaushal: #7094FF;
   --hue-griha: #2CE59B;
-  --hue-pariksha: #FF6B9D;
+  --hue-parikshan: #FF6B9D;
   --hue-tutor: #B388FF;
   --on-accent: #12131A;
 }
@@ -4946,18 +5102,18 @@ html[data-theme="light"] {
   --card-brand: #FFF0B3;
   --card-kaushal: #DCE6FF;
   --card-griha: #CCFBE6;
-  --card-pariksha: #FFD9E7;
+  --card-parikshan: #FFD9E7;
   --card-tutor: #EAE0FF;
 
   --accent-brand: #9A5000;
   --accent-kaushal: #2447E0;
   --accent-griha: #036B4B;
-  --accent-pariksha: #BE124E;
+  --accent-parikshan: #BE124E;
   --accent-tutor: #6D28D9;
 
   --wash-kaushal: #F3F6FF;
   --wash-griha: #F1FCF7;
-  --wash-pariksha: #FFF4F8;
+  --wash-parikshan: #FFF4F8;
   --wash-tutor: #F6F2FF;
 }
 
@@ -4979,18 +5135,18 @@ html[data-theme="dark"] {
   --card-brand: color-mix(in srgb, #FFC800 10%, #181C2B);
   --card-kaushal: color-mix(in srgb, #7094FF 12%, #181C2B);
   --card-griha: color-mix(in srgb, #2CE59B 10%, #181C2B);
-  --card-pariksha: color-mix(in srgb, #FF6B9D 11%, #181C2B);
+  --card-parikshan: color-mix(in srgb, #FF6B9D 11%, #181C2B);
   --card-tutor: color-mix(in srgb, #B388FF 12%, #181C2B);
 
   --accent-brand: #FFD43B;
   --accent-kaushal: #8AA8FF;
   --accent-griha: #47F0A8;
-  --accent-pariksha: #FF82AD;
+  --accent-parikshan: #FF82AD;
   --accent-tutor: #C39FFF;
 
   --wash-kaushal: #0F1220;
   --wash-griha: #0C1514;
-  --wash-pariksha: #17101B;
+  --wash-parikshan: #17101B;
   --wash-tutor: #141021;
 }
 
@@ -5005,7 +5161,7 @@ html[data-theme="dark"] .app-shell {
 /* Sub-page washes */
 html[data-theme="light"] #view-kaushal .section-hub { background-color: var(--wash-kaushal) !important; }
 html[data-theme="light"] #view-griha .section-hub { background-color: var(--wash-griha) !important; }
-html[data-theme="light"] #view-spaces .spaces-hub { background-color: var(--wash-pariksha) !important; }
+html[data-theme="light"] #view-spaces .spaces-hub { background-color: var(--wash-parikshan) !important; }
 html[data-theme="light"] #view-tutor .tutor-shell {
   background-color: var(--wash-tutor) !important;
   background-image: radial-gradient(var(--canvas-dots) 1.5px, transparent 1.5px) !important;
@@ -5013,7 +5169,7 @@ html[data-theme="light"] #view-tutor .tutor-shell {
 }
 html[data-theme="dark"] #view-kaushal .section-hub { background-color: var(--wash-kaushal) !important; }
 html[data-theme="dark"] #view-griha .section-hub { background-color: var(--wash-griha) !important; }
-html[data-theme="dark"] #view-spaces .spaces-hub { background-color: var(--wash-pariksha) !important; }
+html[data-theme="dark"] #view-spaces .spaces-hub { background-color: var(--wash-parikshan) !important; }
 html[data-theme="dark"] #view-tutor .tutor-shell {
   background-color: var(--wash-tutor) !important;
   background-image: radial-gradient(var(--canvas-dots) 1.5px, transparent 1.5px) !important;
@@ -5045,7 +5201,7 @@ html[data-theme="dark"] .nav-item[data-mode="griha"].active {
 }
 html[data-theme="light"] .nav-item[data-mode="spaces"].active,
 html[data-theme="dark"] .nav-item[data-mode="spaces"].active {
-  background: var(--hue-pariksha) !important; color: var(--on-accent) !important;
+  background: var(--hue-parikshan) !important; color: var(--on-accent) !important;
   border: 2px solid var(--border) !important; box-shadow: var(--shadow-nb) !important;
 }
 html[data-theme="light"] .nav-item[data-mode="tutor"].active,
@@ -5068,24 +5224,24 @@ html[data-theme="dark"] .portal-kaushal { background: var(--card-kaushal) !impor
 html[data-theme="light"] .portal-griha,
 html[data-theme="dark"] .portal-griha { background: var(--card-griha) !important; border: 2px solid var(--border) !important; }
 html[data-theme="light"] .portal-spaces,
-html[data-theme="dark"] .portal-spaces { background: var(--card-pariksha) !important; border: 2px solid var(--border) !important; }
+html[data-theme="dark"] .portal-spaces { background: var(--card-parikshan) !important; border: 2px solid var(--border) !important; }
 html[data-theme="light"] .portal-tutor,
 html[data-theme="dark"] .portal-tutor { background: var(--card-tutor) !important; border: 2px solid var(--border) !important; }
 
 /* Dark mode Home cards: solid vivid icon boxes with #12131A icons + colored offset shadows */
 html[data-theme="dark"] .portal-kaushal { box-shadow: 4px 4px 0 var(--hue-kaushal) !important; }
 html[data-theme="dark"] .portal-griha { box-shadow: 4px 4px 0 var(--hue-griha) !important; }
-html[data-theme="dark"] .portal-spaces { box-shadow: 4px 4px 0 var(--hue-pariksha) !important; }
+html[data-theme="dark"] .portal-spaces { box-shadow: 4px 4px 0 var(--hue-parikshan) !important; }
 html[data-theme="dark"] .portal-tutor { box-shadow: 4px 4px 0 var(--hue-tutor) !important; }
 html[data-theme="dark"] .portal-kaushal .portal-icon { background: var(--hue-kaushal) !important; color: var(--on-accent) !important; border-color: var(--border) !important; }
 html[data-theme="dark"] .portal-griha .portal-icon { background: var(--hue-griha) !important; color: var(--on-accent) !important; border-color: var(--border) !important; }
-html[data-theme="dark"] .portal-spaces .portal-icon { background: var(--hue-pariksha) !important; color: var(--on-accent) !important; border-color: var(--border) !important; }
+html[data-theme="dark"] .portal-spaces .portal-icon { background: var(--hue-parikshan) !important; color: var(--on-accent) !important; border-color: var(--border) !important; }
 html[data-theme="dark"] .portal-tutor .portal-icon { background: var(--hue-tutor) !important; color: var(--on-accent) !important; border-color: var(--border) !important; }
 
 /* Accent text/links in both modes */
 .portal-kaushal .portal-cta, .indigo-cta, .deva-accent-indigo, .k-card-cta { color: var(--accent-kaushal) !important; }
 .portal-griha .portal-cta, .sage-cta, .deva-accent-sage { color: var(--accent-griha) !important; }
-.portal-spaces .portal-cta, .marigold-cta, .deva-accent-marigold { color: var(--accent-pariksha) !important; }
+.portal-spaces .portal-cta, .marigold-cta, .deva-accent-marigold { color: var(--accent-parikshan) !important; }
 .portal-tutor .portal-cta, .terracotta-cta { color: var(--accent-tutor) !important; }
 .resume-eyebrow { color: var(--accent-brand) !important; }
 
@@ -5112,7 +5268,7 @@ html[data-theme="dark"] .portal-tutor .portal-icon { background: var(--hue-tutor
 #hubNewSpaceBtn,
 .space-card-template .tag-pill.amber,
 #view-spaces .p-step-num {
-  background: var(--hue-pariksha) !important;
+  background: var(--hue-parikshan) !important;
   color: var(--on-accent) !important;
   border-color: var(--border) !important;
 }
@@ -5147,12 +5303,12 @@ html[data-theme="dark"] .portal-tutor .portal-icon { background: var(--hue-tutor
 #spacesGrid .space-card:not(.space-card-new) {
   background: var(--surface) !important;
   border: 2px solid var(--border) !important;
-  border-top: 4px solid var(--hue-pariksha) !important;
+  border-top: 4px solid var(--hue-parikshan) !important;
   box-shadow: var(--shadow-nb) !important;
 }
 #spacesGrid .space-card:not(.space-card-new):hover {
-  border-color: var(--hue-pariksha) !important;
-  box-shadow: 4px 4px 0 var(--hue-pariksha) !important;
+  border-color: var(--hue-parikshan) !important;
+  box-shadow: 4px 4px 0 var(--hue-parikshan) !important;
 }
 
 /* ===================== SCULPTURAL 5-HUE TOP ISLANDS & BENTO PLAYGROUND ===================== */
@@ -5249,7 +5405,7 @@ html[data-theme="dark"] .portal-tutor .portal-icon { background: var(--hue-tutor
 }
 .bg-kaushal { background: var(--hue-kaushal); }
 .bg-griha { background: var(--hue-griha); }
-.bg-pariksha { background: var(--hue-pariksha); }
+.bg-parikshan { background: var(--hue-parikshan); }
 .bg-tutor { background: var(--hue-tutor); }
 
 /* Asymmetric Hero Split */
@@ -5423,7 +5579,7 @@ html[data-theme="dark"] .ticket-card .btn-amber {
 
 .deck-wrap { position: relative; margin-top: 24px; display: flex; }
 .deck-ghost { position: absolute; inset: 0; border-radius: 0 24px 24px 24px; border: 2px solid #12131A; pointer-events: none; transition: transform 0.26s ease; }
-.deck-ghost-1 { background: var(--hue-pariksha); transform: rotate(2.4deg) translate(7px, 5px); }
+.deck-ghost-1 { background: var(--hue-parikshan); transform: rotate(2.4deg) translate(7px, 5px); }
 .deck-ghost-2 { background: var(--surface); transform: rotate(-1.4deg) translate(-4px, 4px); }
 .deck-wrap:hover .deck-ghost-1 { transform: rotate(3.8deg) translate(12px, 7px); }
 .deck-wrap:hover .deck-ghost-2 { transform: rotate(-2.4deg) translate(-8px, 6px); }
@@ -5432,7 +5588,7 @@ html[data-theme="dark"] .ticket-card .btn-amber {
 .binder-hole { width: 14px; height: 14px; border-radius: 50%; background: var(--canvas); border: 2px solid var(--border); }
 .starburst-pill {
   position: absolute; top: 18px; right: 20px; padding: 5px 11px; border-radius: 999px;
-  background: var(--hue-pariksha); color: var(--on-accent); border: 2px solid #12131A;
+  background: var(--hue-parikshan); color: var(--on-accent); border: 2px solid #12131A;
   font-family: "JetBrains Mono", monospace; font-size: 10.5px; font-weight: 700; transform: rotate(-4deg);
 }
 
@@ -5536,39 +5692,39 @@ html[data-theme="dark"] .v2-tutor { background: #1F1733; border-color: #B388FF; 
 .v2-sketch-pad { border: 1.5px dashed var(--hue-tutor); border-radius: 14px; background: var(--surface); padding: 8px 10px; }
 .v2-sketch-cmd { font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700; color: var(--accent-tutor); display: block; margin-bottom: 2px; }
 
-/* Pariksha */
-.v2-pariksha-wrap { position: relative; display: flex; }
-.v2-pariksha-sheet { position: absolute; inset: 0; border-radius: 22px; background: #FFB3CE; border: 2px solid #12131A; transform: translate(8px, 8px) rotate(1deg); pointer-events: none; transition: transform 0.22s ease; }
-html[data-theme="dark"] .v2-pariksha-sheet { background: #3D1D33; border-color: #FF6B9D; }
-.v2-pariksha-wrap:hover .v2-pariksha-sheet { transform: translate(11px, 11px) rotate(1.4deg); }
-.v2-pariksha {
+/* Parikshan */
+.v2-parikshan-wrap { position: relative; display: flex; }
+.v2-parikshan-sheet { position: absolute; inset: 0; border-radius: 22px; background: #FFB3CE; border: 2px solid #12131A; transform: translate(8px, 8px) rotate(1deg); pointer-events: none; transition: transform 0.22s ease; }
+html[data-theme="dark"] .v2-parikshan-sheet { background: #3D1D33; border-color: #FF6B9D; }
+.v2-parikshan-wrap:hover .v2-parikshan-sheet { transform: translate(11px, 11px) rotate(1.4deg); }
+.v2-parikshan {
   position: relative; z-index: 1; width: 100%; border-radius: 22px; padding: 28px 28px 28px 46px;
   background-color: #FFD9E7;
   background-image: linear-gradient(90deg, transparent 44px, rgba(184,16,75,0.22) 44px, rgba(184,16,75,0.22) 45.5px, transparent 45.5px), repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(18,19,26,0.06) 27px, rgba(18,19,26,0.06) 28px);
   box-shadow: 6px 6px 0 #12131A;
 }
-html[data-theme="dark"] .v2-pariksha {
+html[data-theme="dark"] .v2-parikshan {
   background-color: #261522;
   background-image: linear-gradient(90deg, transparent 44px, rgba(255,107,157,0.24) 44px, rgba(255,107,157,0.24) 45.5px, transparent 45.5px), repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(255,107,157,0.07) 27px, rgba(255,107,157,0.07) 28px);
   border-color: #FF6B9D; box-shadow: 6px 6px 0 #FF6B9D;
 }
 .v2-spiral-col { position: absolute; left: -10px; top: 24px; bottom: 24px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; z-index: 3; }
 .v2-spiral-col span { width: 22px; height: 10px; border-radius: 99px; background: #CBD5E1; border: 1.5px solid #12131A; }
-.v2-pariksha-split { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: center; height: 100%; }
-.v2-pariksha-left { display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
-.v2-pariksha-badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.v2-parikshan-split { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: center; height: 100%; }
+.v2-parikshan-left { display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
+.v2-parikshan-badges { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .v2-stamp-tilt { transform: rotate(-3deg); box-shadow: 2px 2px 0 #12131A; }
 .v2-cap-chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 16px; }
 .v2-cap-chips span { padding: 4px 10px; border-radius: 999px; font-family: "JetBrains Mono", monospace; font-size: 10.5px; font-weight: 600; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); }
 .v2-flash-card { position: relative; height: 148px; }
-.v2-flash-back { position: absolute; inset: 0; border-radius: 16px; background: var(--hue-pariksha); border: 2px solid #12131A; transform: rotate(3.2deg) translate(6px, -4px); }
+.v2-flash-back { position: absolute; inset: 0; border-radius: 16px; background: var(--hue-parikshan); border: 2px solid #12131A; transform: rotate(3.2deg) translate(6px, -4px); }
 .v2-flash-front { position: relative; z-index: 1; height: 100%; border-radius: 16px; border: 2px solid var(--border); background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 4px 4px 0 rgba(7,8,13,0.28); }
-.v2-flash-kicker { font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700; color: var(--accent-pariksha); }
+.v2-flash-kicker { font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700; color: var(--accent-parikshan); }
 .v2-flash-q { font-family: "Bricolage Grotesque", sans-serif; font-size: 16px; font-weight: 800; color: var(--text); line-height: 1.2; }
-.v2-flash-ans { font-family: "JetBrains Mono", monospace; font-size: 14px; font-weight: 700; color: var(--accent-pariksha); }
+.v2-flash-ans { font-family: "JetBrains Mono", monospace; font-size: 14px; font-weight: 700; color: var(--accent-parikshan); }
 
 @media (max-width: 960px) {
-  .v2-kaushal-split, .v2-pariksha-split { grid-template-columns: 1fr; }
+  .v2-kaushal-split, .v2-parikshan-split { grid-template-columns: 1fr; }
   .v2-ide-window { transform: rotate(0deg); }
 }
 
@@ -5616,7 +5772,7 @@ html[data-theme="dark"] .floating-doubt-btn:hover {
   }
 }
 
-/* ===================== PARIKSHA SPACE TAGGING SYSTEM ===================== */
+/* ===================== PARIKSHAN SPACE TAGGING SYSTEM ===================== */
 .tag-preset-row {
   display: flex;
   flex-wrap: wrap;
@@ -5636,11 +5792,11 @@ html[data-theme="dark"] .floating-doubt-btn:hover {
   transition: transform 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 .tag-preset-btn:hover {
-  border-color: var(--hue-pariksha);
+  border-color: var(--hue-parikshan);
   transform: translateY(-1px);
 }
 .tag-preset-btn.active {
-  background: var(--hue-pariksha);
+  background: var(--hue-parikshan);
   color: #12131A;
   border-color: #12131A;
 }
@@ -5654,8 +5810,8 @@ html[data-theme="dark"] .floating-doubt-btn:hover {
   padding: 3px 9px;
   border-radius: 999px;
   background: rgba(255, 107, 157, 0.18);
-  border: 1px solid var(--hue-pariksha);
-  color: var(--accent-pariksha);
+  border: 1px solid var(--hue-parikshan);
+  color: var(--accent-parikshan);
   font-family: "JetBrains Mono", monospace;
   font-size: 10.5px;
   font-weight: 700;

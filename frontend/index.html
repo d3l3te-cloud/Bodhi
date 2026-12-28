@@ -61,7 +61,7 @@
         </button>
         <button class="mode-tab nav-item" data-mode="spaces">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          <span>Pariksha</span>
+          <span>Parikshan</span>
         </button>
         <button class="mode-tab nav-item" data-mode="tutor">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
@@ -88,9 +88,9 @@
 
     <!-- Main Workspace Area -->
     <div class="app-main">
-      <!-- Contextual Space Breadcrumb (visible only inside an active Pariksha Space) -->
+      <!-- Contextual Space Breadcrumb (visible only inside an active Parikshan Space) -->
       <div class="active-space-crumb hidden" id="spaceCrumb">
-        <button class="crumb-back" id="backToSpacesBtn">← Pariksha</button>
+        <button class="crumb-back" id="backToSpacesBtn">← Parikshan</button>
         <span class="crumb-dot" id="crumbDot"></span>
         <button class="crumb-title" id="crumbTitle" title="Click to rename Space">Untitled Space</button>
         <input type="text" class="crumb-rename-input hidden" id="crumbRenameInput" maxlength="80" aria-label="Rename Space" />
@@ -108,7 +108,7 @@
             <div class="hero-badges" aria-label="Live workspace counts">
               <span class="hero-stat-pill stat-kaushal"><strong id="homeCountKaushal">0</strong> stacks</span>
               <span class="hero-stat-pill stat-griha"><strong id="homeCountGriha">0</strong> guides</span>
-              <span class="hero-stat-pill stat-pariksha"><strong id="homeCountPariksha">0</strong> spaces</span>
+              <span class="hero-stat-pill stat-parikshan"><strong id="homeCountParikshan">0</strong> spaces</span>
             </div>
           </div>
 
@@ -142,12 +142,12 @@
           <div class="marquee-track">
             <span>KAUSHAL · कौशल</span><span>★</span>
             <span>GRIHA · गृह</span><span>★</span>
-            <span>PARIKSHA · परीक्षा</span><span>★</span>
+            <span>PARIKSHAN · परीक्षण</span><span>★</span>
             <span>TUTOR · गुरु</span><span>★</span>
             <span>LEARN BY DOING</span><span>★</span>
             <span>KAUSHAL · कौशल</span><span>★</span>
             <span>GRIHA · गृह</span><span>★</span>
-            <span>PARIKSHA · परीक्षा</span><span>★</span>
+            <span>PARIKSHAN · परीक्षण</span><span>★</span>
             <span>TUTOR · गुरु</span><span>★</span>
             <span>LEARN BY DOING</span><span>★</span>
           </div>
@@ -235,7 +235,7 @@
           <article class="v2-card v2-tutor col-5">
             <div class="v2-tutor-top">
               <span class="v2-badge-solid" style="background:var(--hue-tutor)"><span class="font-deva">गुरु</span> · VOICE TUTOR</span>
-              <span class="v2-status-pill"><span class="v2-pulse-dot"></span> Visual Canvas</span>
+              <span class="v2-status-pill"><span class="v2-pulse-dot"></span> Beta · Visual Canvas</span>
             </div>
             <div class="v2-voice-strip" aria-hidden="true">
               <div class="v2-mic-orb">
@@ -272,31 +272,31 @@
             <button type="button" class="v2-cta-pill" id="enterTutorBtn" style="background:var(--hue-tutor)">Open Tutor →</button>
           </article>
 
-          <!-- CARD 4: PARIKSHA (7 cols) -->
-          <div class="v2-pariksha-wrap col-7">
-            <div class="v2-pariksha-sheet" aria-hidden="true"></div>
-            <article class="v2-card v2-pariksha">
+          <!-- CARD 4: PARIKSHAN (7 cols) -->
+          <div class="v2-parikshan-wrap col-7">
+            <div class="v2-parikshan-sheet" aria-hidden="true"></div>
+            <article class="v2-card v2-parikshan">
               <div class="v2-spiral-col" aria-hidden="true">
                 <span></span><span></span><span></span><span></span><span></span><span></span>
               </div>
-              <div class="v2-pariksha-split">
-                <div class="v2-pariksha-left">
+              <div class="v2-parikshan-split">
+                <div class="v2-parikshan-left">
                   <div>
-                    <div class="v2-pariksha-badges">
-                      <div class="v2-icon-chip" style="background:var(--hue-pariksha)">
+                    <div class="v2-parikshan-badges">
+                      <div class="v2-icon-chip" style="background:var(--hue-parikshan)">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
                           <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><line x1="8" y1="8" x2="15" y2="8"/><line x1="8" y1="12" x2="15" y2="12"/>
                         </svg>
                       </div>
-                      <span class="v2-badge-solid v2-stamp-tilt" style="background:var(--hue-pariksha)"><span class="font-deva">परीक्षा</span> · EXAMS</span>
+                      <span class="v2-badge-solid v2-stamp-tilt" style="background:var(--hue-parikshan)"><span class="font-deva">परीक्षण</span> · ANALYSIS + STUDY + EXAMS</span>
                     </div>
-                    <h2 class="v2-card-title">Pariksha</h2>
-                    <p class="v2-card-desc">Turn textbooks and PDFs into revision notes, flashcards, audio recaps, and practice tests.</p>
+                    <h2 class="v2-card-title">Parikshan</h2>
+                    <p class="v2-card-desc">Analyze documents and study sources, build revision materials, and prepare for exams in one hub.</p>
                     <div class="v2-cap-chips">
-                      <span>PDF Notes</span><span>Flashcards</span><span>Mock Tests</span>
+                      <span>Document Analysis</span><span>Study Tools</span><span>Exam Hub</span>
                     </div>
                   </div>
-                  <button type="button" class="v2-cta-pill" id="enterParikshaBtn" style="background:var(--hue-pariksha)">Open Pariksha →</button>
+                  <button type="button" class="v2-cta-pill" id="enterParikshanBtn" style="background:var(--hue-parikshan)">Open Parikshan →</button>
                 </div>
                 <div class="v2-flash-card" aria-hidden="true">
                   <div class="v2-flash-back"></div>
@@ -322,14 +322,14 @@
         <div class="hub-hero">
           <img src="/brand/bodhi-logo-short.svg" alt="Bodhi" class="hub-mark" />
           <div>
-            <h1><span class="deva-accent-marigold">परीक्षा</span> Pariksha</h1>
-            <p class="hub-sub">Turn your textbooks and PDFs into revision notes, flashcards, and practice tests.</p>
+            <h1><span class="deva-accent-marigold">परीक्षण</span> Parikshan</h1>
+            <p class="hub-sub">Analyze documents, organize study materials, and prepare for exams in one focused hub.</p>
           </div>
           <button class="btn-amber hub-new-btn" id="hubNewSpaceBtn">+ New Space</button>
         </div>
 
         <!-- 3-Step Onboarding Strip (shown when 0 spaces exist) -->
-        <div class="pariksha-empty-strip hidden" id="parikshaEmptyStrip">
+        <div class="parikshan-empty-strip hidden" id="parikshanEmptyStrip">
           <div class="p-step-pill"><span class="p-step-num">1</span> Upload textbooks, notes, or PDFs</div>
           <div class="p-step-pill"><span class="p-step-num">2</span> Generate summaries, flashcards &amp; audio</div>
           <div class="p-step-pill"><span class="p-step-num">3</span> Practice with timed mock tests</div>
@@ -756,6 +756,7 @@
         <div class="tutor-canvas-view hidden" id="tutorCanvasView">
           <div class="tutor-canvas-frame" id="tutorCanvasFrame">
             <canvas id="tutorAnimCanvas"></canvas>
+            <div class="tutor-widget-host hidden" id="tutorWidgetHost"></div>
             <!-- Miniature live audio-reactive orb docked cleanly inside reserved top-right corner -->
             <canvas id="tutorMiniOrb" width="88" height="88" class="tutor-mini-orb"></canvas>
           </div>
@@ -1063,7 +1064,7 @@
     <div class="auth-gate-card">
       <img src="/brand/bodhi-logo-short.svg" alt="Bodhi" class="auth-gate-emblem" />
       <h1 id="authGateTitle">Bodhi <span class="deva-accent">बोधि</span></h1>
-      <p class="auth-gate-sub">Sign in with Google to access <strong>Kaushal</strong>, <strong>Griha</strong>, <strong>Pariksha</strong>, and <strong>Tutor</strong>, and save your progress, certificates &amp; guides.</p>
+      <p class="auth-gate-sub">Sign in with Google to access <strong>Kaushal</strong>, <strong>Griha</strong>, <strong>Parikshan</strong>, and <strong>Tutor</strong>, and save your progress, certificates &amp; guides.</p>
       <button class="btn-amber auth-gate-btn" id="gateGoogleBtn">
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="currentColor" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/>
@@ -1147,14 +1148,18 @@
   <div class="toast hidden" id="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/static/app.js?v=20261228r"></script>
-  <script src="/static/modules.js?v=20261228r"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="/static/app.js?v=20261229b"></script>
+  <script src="/static/modules.js?v=20261229b"></script>
   <script src="/static/exam_mode.js?v=20261227"></script>
-  <script src="/static/doubt.js?v=20261228j"></script>
-  <script src="/static/tutor.js?v=20261227e"></script>
+  <script src="/static/doubt.js?v=20261229a"></script>
+  <script src="/static/tutor_widgets.js?v=20261228a"></script>
+  <script src="/static/tutor.js?v=20261229b"></script>
   <script src="/static/atmosphere.js?v=20261228j"></script>
   <!-- Floating Doubt Button (Bottom-Right Everywhere) -->
-  <button class="floating-doubt-btn" id="sidebarDoubtBtn" title="Ask a quick doubt" aria-label="Ask a doubt">
+  <button type="button" class="floating-doubt-btn" id="sidebarDoubtBtn" title="Ask a quick doubt" aria-label="Ask a doubt" aria-controls="doubtDrawer" aria-expanded="false">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
     <span>Doubt?</span>
   </button>

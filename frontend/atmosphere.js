@@ -167,7 +167,7 @@
     const hoverMap = [
       ["enterKaushalBtn", "kaushal"],
       ["enterGrihaBtn", "griha"],
-      ["enterParikshaBtn", "spaces"],
+      ["enterParikshanBtn", "spaces"],
       ["enterTutorBtn", "tutor"],
     ];
     hoverMap.forEach(([id, moodKey]) => {

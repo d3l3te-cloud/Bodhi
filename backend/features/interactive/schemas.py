@@ -129,6 +129,22 @@ class StoryboardBeat(BaseModel):
     buys_time: bool = True
 
 
+WidgetType = Literal["matrix", "graph", "tree", "physics", "molecule"]
+
+
+class WidgetStep(BaseModel):
+    id: str
+    narration: str
+    at: float = Field(default=0.0, ge=0.0, le=1.0)
+    state: dict[str, Any] = Field(default_factory=dict)
+
+
+class WidgetScript(BaseModel):
+    widget: WidgetType
+    title: str
+    steps: list[WidgetStep] = Field(min_length=2, max_length=4)
+
+
 class TutorLesson(BaseModel):
     topic: str
     language: str = "en-IN"
