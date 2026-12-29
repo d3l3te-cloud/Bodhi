@@ -7199,3 +7199,322 @@ a.cached-card.k-stack-card {
   color: var(--accent-tutor, #A78BFA);
   transform: translateY(-2px);
 }
+
+/* ===================== INTERACTIVE APP TUTORIAL ===================== */
+.tutorial-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--amber) 45%, var(--border));
+  background: color-mix(in srgb, var(--amber) 14%, var(--panel));
+  color: var(--heading);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+.tutorial-nav-btn svg { color: var(--amber); flex-shrink: 0; }
+.tutorial-nav-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 22%, var(--panel));
+}
+.tutorial-nav-btn.needs-pulse {
+  animation: tutBulbPulse 2.4s ease-in-out infinite;
+}
+@keyframes tutBulbPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.48); }
+  50% { box-shadow: 0 0 0 6px rgba(251, 191, 36, 0); }
+}
+
+@media (max-width: 860px) {
+  .tutorial-nav-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .tutorial-nav-lbl { display: none; }
+}
+
+body.tutorial-open { overflow: hidden; }
+.tut-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9995;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 10, 16, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.tut-card {
+  --tut-accent: #F59E0B;
+  --tut-accent-soft: rgba(245, 158, 11, 0.14);
+  width: min(640px, 100%);
+  max-height: min(90dvh, 720px);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 2px solid var(--border-strong);
+  border-radius: 24px;
+  padding: 20px 22px 18px;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.28), 0 28px 64px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+html[data-theme="light"] .tut-card {
+  background: #FFFDF9;
+  border-color: #1C1917;
+  box-shadow: 0 6px 0 #1C1917, 0 24px 56px rgba(28, 25, 23, 0.24);
+}
+.tut-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tut-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: var(--tut-accent-soft);
+  color: var(--tut-accent);
+  border: 1.5px solid color-mix(in srgb, var(--tut-accent) 45%, transparent);
+}
+.tut-top-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tut-counter {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.tut-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tut-close-btn:hover { border-color: var(--tut-accent); color: var(--tut-accent); }
+.tut-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.tut-progress-fill {
+  height: 100%;
+  width: 16%;
+  border-radius: 999px;
+  background: var(--tut-accent);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+}
+.tut-body {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.tut-body.tut-anim-in {
+  animation: tutFadeSlide 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes tutFadeSlide {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tut-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.tut-icon-wrap {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 16px;
+  background: var(--tut-accent-soft);
+  border: 2px solid color-mix(in srgb, var(--tut-accent) 48%, transparent);
+  color: var(--tut-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tut-title {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 3vw, 25px);
+  line-height: 1.18;
+  color: var(--heading);
+  margin: 0 0 4px;
+}
+.tut-subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.tut-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tut-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.tut-bullet {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tut-accent);
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+.tut-point strong {
+  display: block;
+  color: var(--heading);
+  font-size: 13.5px;
+  margin-bottom: 2px;
+}
+.tut-point span { color: var(--muted); font-size: 13px; }
+.tut-tip {
+  padding: 10px 13px;
+  border-radius: 12px;
+  border-left: 3.5px solid var(--tut-accent);
+  background: var(--tut-accent-soft);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.tut-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.tut-skip-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 4px;
+}
+.tut-skip-btn:hover { color: var(--heading); }
+.tut-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tut-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+.tut-dot.active {
+  width: 22px;
+  background: var(--tut-accent);
+}
+.tut-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tut-try-btn {
+  border-color: color-mix(in srgb, var(--tut-accent) 55%, var(--border)) !important;
+  color: var(--tut-accent) !important;
+}
+@media (max-width: 600px) {
+  .tut-card { padding: 16px 15px 15px; border-radius: 20px; }
+  .tut-hero { gap: 11px; }
+  .tut-icon-wrap { width: 46px; height: 46px; border-radius: 13px; }
+  .tut-footer { flex-direction: column; align-items: stretch; gap: 10px; }
+  .tut-dots { justify-content: center; order: -1; }
+  .tut-skip-btn { text-align: center; order: 2; padding: 2px; }
+  .tut-nav-btns { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .tut-nav-btns .tut-try-btn { grid-column: span 2; justify-content: center; }
+  .tut-nav-btns button { justify-content: center; }
+}
+
+/* Interactive live spotlight walkthrough positioning */
+.tut-spotlight-ring {
+  position: fixed;
+  z-index: 9994;
+  border-radius: 16px;
+  border: 3px solid var(--tut-accent, #FBBF24);
+  box-shadow:
+    0 0 0 9999px rgba(8, 10, 16, 0.56),
+    0 0 0 6px color-mix(in srgb, var(--tut-accent, #FBBF24) 30%, transparent),
+    0 0 28px color-mix(in srgb, var(--tut-accent, #FBBF24) 55%, transparent);
+  pointer-events: none;
+  transition: top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tut-overlay.is-spotlight {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  pointer-events: none;
+}
+.tut-overlay.is-spotlight .tut-card {
+  position: fixed;
+  pointer-events: auto;
+  max-width: 540px;
+  transition: top 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+              left 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (max-width: 760px) {
+  .tut-overlay.is-spotlight .tut-card {
+    max-width: none;
+    max-height: 58dvh;
+    padding: 14px 14px 12px;
+    gap: 10px;
+  }
+}

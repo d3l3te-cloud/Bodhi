@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
   <script src="/static/mathjax-config.js"></script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" integrity="sha384-AHAnt9ZhGeHIrydA1Kp1L7FN+2UosbF7RQg6C+9Is/a7kDpQ1684C2iH2VWil6r4" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261229ac" />
+  <link rel="stylesheet" href="/static/style.css?v=20261229af" />
 </head>
 <body>
   <div class="app-shell sculptural-shell">
@@ -53,6 +53,14 @@
       </nav>
 
       <div class="island-pill util-island">
+        <button class="tutorial-nav-btn" id="tutorialBtn" title="App Tutorial — Learn all features" aria-label="Open tutorial">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18h6"/>
+            <path d="M10 22h4"/>
+            <path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2Z"/>
+          </svg>
+          <span class="tutorial-nav-lbl">Tutorial</span>
+        </button>
         <button class="auth-btn avatar-pill" id="authBtn" title="Account &amp; Sync">
           <span class="avatar-dot">G</span>
           <span>Sign in</span>
@@ -1222,6 +1230,42 @@
     </div>
   </aside>
 
+  <!-- Interactive App Tutorial Modal (4 Pillars + Ask Doubt) -->
+  <div class="tut-overlay hidden" id="tutorialOverlay" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+    <div class="tut-card" id="tutCard">
+      <div class="tut-topbar">
+        <span class="tut-badge" id="tutBadge">QUICK TOUR · 6 STEPS</span>
+        <div class="tut-top-right">
+          <span class="tut-counter" id="tutCounter">1 / 6</span>
+          <button type="button" class="tut-close-btn" id="tutCloseBtn" aria-label="Close tutorial">×</button>
+        </div>
+      </div>
+      <div class="tut-progress-track">
+        <div class="tut-progress-fill" id="tutProgressFill"></div>
+      </div>
+      <div class="tut-body tut-anim-in" id="tutBody">
+        <div class="tut-hero">
+          <div class="tut-icon-wrap" id="tutIcon"></div>
+          <div>
+            <h2 class="tut-title" id="tutTitle">Welcome to Bodhi · बोधि</h2>
+            <p class="tut-subtitle" id="tutSubtitle"></p>
+          </div>
+        </div>
+        <ul class="tut-points" id="tutPoints"></ul>
+        <div class="tut-tip" id="tutTip"></div>
+      </div>
+      <div class="tut-footer">
+        <button type="button" class="tut-skip-btn" id="tutSkipBtn">Skip</button>
+        <div class="tut-dots" id="tutDots"></div>
+        <div class="tut-nav-btns">
+          <button type="button" class="ghost-btn tut-try-btn hidden" id="tutTryBtn">Try it →</button>
+          <button type="button" class="ghost-btn" id="tutPrevBtn">← Back</button>
+          <button type="button" class="btn-amber" id="tutNextBtn">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast hidden" id="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous"></script>
@@ -1230,11 +1274,12 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js" integrity="sha384-JEyTNhjM6R1ElGoJns4U2Ln4ofPcqzSsynQkmEc/KGy6336qAZl70tDLufbkla+3" crossorigin="anonymous"></script>
   <script src="/static/safe.js"></script>
-  <script src="/static/app.js?v=20261229ab"></script>
+  <script src="/static/app.js?v=20261229af"></script>
   <script src="/static/modules.js?v=20261229ab"></script>
   <script src="/static/exam_mode.js?v=20261229p"></script>
   <script src="/static/doubt.js?v=20261229m"></script>
   <script src="/static/tutor.js?v=20261229u"></script>
   <script src="/static/atmosphere.js?v=20261228j"></script>
+  <script src="/static/tutorial.js?v=20261229af"></script>
 </body>
 </html>
