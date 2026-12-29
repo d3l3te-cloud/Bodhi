@@ -244,14 +244,14 @@ def _resolve_target_language(user_text: str, chosen_lang: str, detected_lang: st
 # 1. Context-Grounded Chat (with automatic file generation when asked!)
 # ---------------------------------------------------------------------------
 _CREATE_VERB_RE = re.compile(
-    r"\b(make|create|generate|build|export|convert|save|design|prepare|produce|downloadable|turn\b.{0,40}\binto|put\b.{0,40}\binto)\b",
+    r"\b(make|create|generate|build|export|convert|save|design|prepare|produce|download|send|provide|give|want|need|please|downloadable|turn\b.{0,40}\binto|put\b.{0,40}\binto)\b",
     re.IGNORECASE,
 )
 _FORMAT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("html", re.compile(r"\b(html(?:\s+(?:page|file|site|document|doc|sheet|report))?|web\s*page|website|landing\s+page)\b", re.IGNORECASE)),
     ("docx", re.compile(r"\b(docx|word\s+(?:doc(?:ument)?|file)|\.docx)\b", re.IGNORECASE)),
     ("csv", re.compile(r"\b(csv|spreadsheet|excel(?:\s+(?:sheet|file))?|\.csv)\b", re.IGNORECASE)),
-    ("pdf", re.compile(r"\b(pdf(?:\s+(?:file|doc(?:ument)?|notes|report|sheet))?|\.pdf)\b", re.IGNORECASE)),
+    ("pdf", re.compile(r"\b(pdf(?:\s+(?:file|doc(?:ument)?|notes|report|sheet))?|\.pdf|document|report|study\s+guide)\b", re.IGNORECASE)),
     ("md", re.compile(r"\b(markdown(?:\s+file)?|\.md(?:\s+file)?)\b", re.IGNORECASE)),
 ]
 
@@ -338,8 +338,10 @@ async def _generate_custom_html_page(
             },
         ],
         temperature=0.35,
-        max_tokens=6500,
+        max_tokens=12000,
         reasoning_effort="none",
+        continue_on_length=True,
+        max_continuations=3,
     )
 
     html_doc = _extract_raw_html(raw)
@@ -523,7 +525,14 @@ async def chat_in_space(
             messages.append({"role": msg["role"], "content": msg["content"][:1800]})
     messages.append({"role": "user", "content": question})
 
-    answer = await chat_105b(messages, temperature=0.25, max_tokens=5000, reasoning_effort="low")
+    answer = await chat_105b(
+        messages,
+        temperature=0.25,
+        max_tokens=12000,
+        reasoning_effort="none",
+        continue_on_length=True,
+        max_continuations=3,
+    )
     ts = int(time.time())
     space.setdefault("chat_history", []).append({"role": "user", "content": question, "ts": ts})
     space["chat_history"].append(
@@ -832,8 +841,10 @@ async def generate_space_quiz(
             {"role": "user", "content": prompt},
         ],
         temperature=0.35,
-        max_tokens=4500,
+        max_tokens=12000,
         reasoning_effort="none",
+        continue_on_length=True,
+        max_continuations=3,
     )
     questions = extract_json_object(raw)
     if not isinstance(questions, list) or not questions:
@@ -1027,8 +1038,10 @@ async def generate_space_export(
                     },
                 ],
                 temperature=0.25,
-                max_tokens=4500,
+                max_tokens=12000,
                 reasoning_effort="none",
+                continue_on_length=True,
+                max_continuations=3,
             )
             parsed = extract_json_object(raw)
             title = str(parsed.get("title") or f"{space['name']} Data")
@@ -1053,8 +1066,10 @@ async def generate_space_export(
                     },
                 ],
                 temperature=0.3,
-                max_tokens=5500,
+                max_tokens=12000,
                 reasoning_effort="none",
+                continue_on_length=True,
+                max_continuations=3,
             )
             lines = raw.strip().splitlines()
             if lines and lines[0].startswith("# "):
