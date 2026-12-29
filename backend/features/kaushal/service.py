@@ -166,6 +166,122 @@ def _normalize_quiz(raw_quiz: Any, max_q: int = 6) -> list[dict[str, Any]]:
     return out
 
 
+_COURSE_STOPWORDS = {
+    "a", "an", "and", "or", "the", "of", "to", "in", "for", "with", "on", "at", "by", "from",
+    "learn", "learning", "course", "guide", "tutorial", "crash", "complete", "full", "master",
+    "mastering", "mastery", "basics", "basic", "fundamental", "fundamentals", "intro",
+    "introduction", "beginner", "beginners", "intermediate", "advanced", "programming",
+    "coding", "language", "track", "module", "modules", "skills", "skill", "roadmap",
+    "zero", "hero", "start", "starting", "getting", "started", "101", "part", "level",
+}
+
+_COURSE_SYNONYMS = {
+    "cpp": "c++",
+    "cplusplus": "c++",
+    "csharp": "c#",
+    "js": "javascript",
+    "ts": "typescript",
+    "py": "python",
+    "py3": "python",
+    "python3": "python",
+    "golang": "go",
+    "reactjs": "react",
+    "nodejs": "node",
+    "nextjs": "next",
+    "vuejs": "vue",
+    "postgres": "postgresql",
+    "mongo": "mongodb",
+    "ml": "machine learning",
+    "dl": "deep learning",
+    "ai": "artificial intelligence",
+    "dsa": "data structures algorithms",
+    "dbms": "database management",
+    "oop": "object oriented programming",
+    "oops": "object oriented programming",
+    "html5": "html",
+    "css3": "css",
+    "sql": "sql",
+}
+
+
+def _normalize_course_tokens(text: str) -> tuple[str, set[str]]:
+    raw = (text or "").lower().strip()
+    raw = raw.replace("c++", " cplusplus ").replace("c#", " csharp ")
+    raw = re.sub(r"[^a-z0-9\s]+", " ", raw)
+    words = [w for w in raw.split() if w]
+    expanded: list[str] = []
+    for w in words:
+        syn = _COURSE_SYNONYMS.get(w, w)
+        expanded.extend(syn.split())
+    core = [w for w in expanded if w not in _COURSE_STOPWORDS]
+    if not core:
+        core = expanded
+    core_str = " ".join(sorted(set(core)))
+    return core_str, set(core)
+
+
+async def _find_similar_cached_stack(stack_name: str, level: str = "beginner") -> Optional[dict[str, Any]]:
+    """Find an existing cached course with essentially the same topic & level."""
+    from difflib import SequenceMatcher
+
+    req_norm, req_tokens = _normalize_course_tokens(stack_name)
+    if not req_tokens:
+        return None
+
+    level_norm = (level or "beginner").lower().strip()
+    candidates = await list_cached_stacks()
+    best_slug: Optional[str] = None
+    best_score = 0.0
+
+    for item in candidates:
+        cand_slug = str(item.get("slug") or "")
+        if not cand_slug:
+            continue
+        cand_level = str(item.get("level") or "beginner").lower().strip()
+        cand_title = str(item.get("title") or "")
+        cand_slug_text = re.sub(r"-(beginner|intermediate|advanced)$", "", cand_slug).replace("-", " ")
+
+        # Score against both title and slug base text
+        for cand_text in (cand_title, cand_slug_text):
+            c_norm, c_tokens = _normalize_course_tokens(cand_text)
+            if not c_tokens:
+                continue
+            inter = len(req_tokens & c_tokens)
+            union = len(req_tokens | c_tokens)
+            jaccard = inter / union if union else 0.0
+            ratio = SequenceMatcher(None, req_norm, c_norm).ratio()
+
+            # Exact normalized topic match
+            exact = req_tokens == c_tokens
+            # Same-level matches get priority; cross-level only matches if exact topic is requested with no clash
+            if cand_level != level_norm:
+                continue
+
+            if exact:
+                score = 1.0
+            elif jaccard >= 0.65:
+                score = 0.85 + jaccard * 0.1
+            elif len(req_tokens) == 1 and len(c_tokens) == 1 and ratio >= 0.8:
+                score = ratio
+            elif ratio >= 0.84 and inter >= 1:
+                score = ratio
+            else:
+                continue
+
+            if score > best_score:
+                best_score = score
+                best_slug = cand_slug
+
+    if not best_slug:
+        return None
+    cached = await _load_cached_stack(best_slug)
+    if cached:
+        cached["cached"] = True
+        cached["reused_similar"] = True
+        cached["matched_query"] = stack_name
+    return cached
+
+
 async def get_or_generate_stack(
     stack_name: str,
     level: str = "beginner",
@@ -181,6 +297,10 @@ async def get_or_generate_stack(
     if cached:
         cached["cached"] = True
         return cached
+
+    similar = await _find_similar_cached_stack(clean_name, level=level)
+    if similar:
+        return similar
 
     lang_label = LANGUAGES.get(language, LANGUAGES["en-IN"])["name"]
     # FAST OUTLINE-ONLY GENERATION (lazy-loads full lessons & quizzes on demand!)
@@ -594,7 +714,6 @@ async def submit_final_test(
     passed = score_pct >= PASS_MARK
     prog["final_test_score"] = max(int(prog.get("final_test_score") or 0), score_pct)
     prog["final_answers"] = [int(a) for a in answers]
-    await _save_user_progress(slug, user_id, prog)
 
     cert = None
     if passed:
@@ -609,6 +728,9 @@ async def submit_final_test(
             "issued_at": issued_at,
             "disclaimer": "Certificate of completion for basics only. This is not an accredited qualification.",
         }
+        prog["cert_id"] = cert_id
+        prog["cert_learner_name"] = cert["learner_name"]
+        prog["cert_issued_at"] = issued_at
         _local_cert_path(cert_id).write_text(json.dumps(cert, ensure_ascii=False, indent=2), encoding="utf-8")
         if user_id and user_id != "guest":
             await db_upsert(
@@ -624,6 +746,8 @@ async def submit_final_test(
                 },
                 on_conflict="cert_id",
             )
+
+    await _save_user_progress(slug, user_id, prog)
 
     return {
         "correct": correct,
@@ -653,3 +777,238 @@ async def verify_certificate(cert_id: str) -> Optional[dict[str, Any]]:
     if p.exists():
         return json.loads(p.read_text(encoding="utf-8"))
     return None
+
+
+def build_certificate_html(cert: dict[str, Any]) -> bytes:
+    """Build a crisp standalone A4 landscape Certificate of Completion HTML document."""
+    import html as _html
+
+    name = _html.escape(str(cert.get("learner_name") or "Learner").strip())
+    course = _html.escape(str(cert.get("stack_title") or "Course").strip())
+    score = int(cert.get("score") or 0)
+    cert_id = _html.escape(str(cert.get("cert_id") or "BODHI-KSH"))
+    issued_raw = str(cert.get("issued_at") or "")
+    try:
+        date_str = datetime.fromisoformat(issued_raw.replace("Z", "+00:00")).strftime("%B %d, %Y")
+    except Exception:
+        date_str = datetime.now(timezone.utc).strftime("%B %d, %Y")
+    disclaimer = _html.escape(
+        str(cert.get("disclaimer") or "Certificate of completion for basics only. This is not an accredited qualification.")
+    )
+
+    doc = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>{name} — {course} Certificate</title>
+  <style>
+    @page {{ size: A4 landscape; margin: 0; }}
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    body {{
+      width: 297mm;
+      height: 210mm;
+      background: #FAF5EB;
+      color: #1C1917;
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12mm;
+    }}
+    .frame-outer {{
+      width: 100%;
+      height: 100%;
+      border: 3px solid #1C1917;
+      border-radius: 10px;
+      padding: 7px;
+      background: radial-gradient(circle at 50% 0%, #FFFBEB 0%, #FAF5EB 62%, #F3E9D2 100%);
+      position: relative;
+    }}
+    .frame-inner {{
+      width: 100%;
+      height: 100%;
+      border: 1.8px solid #D97706;
+      border-radius: 6px;
+      padding: 16mm 22mm 14mm;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      position: relative;
+    }}
+    .corner {{
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-color: #B45309;
+      border-style: solid;
+    }}
+    .corner.tl {{ top: 10px; left: 10px; border-width: 3px 0 0 3px; }}
+    .corner.tr {{ top: 10px; right: 10px; border-width: 3px 3px 0 0; }}
+    .corner.bl {{ bottom: 10px; left: 10px; border-width: 0 0 3px 3px; }}
+    .corner.br {{ bottom: 10px; right: 10px; border-width: 0 3px 3px 0; }}
+    .brand-row {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }}
+    .brand-name {{
+      font-family: Georgia, serif;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #1C1917;
+    }}
+    .brand-deva {{
+      color: #B45309;
+      font-weight: 600;
+    }}
+    .eyebrow {{
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #B45309;
+    }}
+    .presented {{
+      font-size: 14px;
+      color: #57534E;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }}
+    .learner-name {{
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 46px;
+      font-weight: 700;
+      color: #1C1917;
+      letter-spacing: -0.01em;
+      padding: 0 24px 10px;
+      border-bottom: 2px solid #D97706;
+      display: inline-block;
+      max-width: 90%;
+    }}
+    .completed-line {{
+      margin-top: 14px;
+      font-size: 15px;
+      color: #57534E;
+    }}
+    .course-title {{
+      margin-top: 6px;
+      font-family: Georgia, serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: #1C1917;
+    }}
+    .score-seal {{
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      border: 1.5px solid #D97706;
+      color: #92400E;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }}
+    .meta-row {{
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-top: 1px solid #E5D9C3;
+      padding-top: 12px;
+      margin-top: 10px;
+    }}
+    .meta-col {{
+      text-align: left;
+      font-size: 12px;
+      color: #57534E;
+    }}
+    .meta-col strong {{
+      display: block;
+      font-size: 13.5px;
+      color: #1C1917;
+      margin-top: 2px;
+    }}
+    .meta-col.center {{ text-align: center; }}
+    .meta-col.right {{ text-align: right; }}
+    .disclaimer {{
+      font-size: 10px;
+      color: #78716C;
+      margin-top: 6px;
+    }}
+  </style>
+</head>
+<body>
+  <div class="frame-outer">
+    <div class="frame-inner">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+
+      <div>
+        <div class="brand-row" style="justify-content:center;">
+          <svg width="34" height="34" viewBox="0 0 96 96" aria-hidden="true">
+            <path d="M48 9 C44.5 20.5, 19 32, 19 54 C19 68.5, 31.5 79, 48 79 Z" fill="#F59E0B"/>
+            <path d="M48 9 C51.5 20.5, 77 32, 77 54 C77 68.5, 64.5 79, 48 79 Z" fill="#C2410C"/>
+            <path d="M48 25 C49.9 37.5, 55.6 43.3, 63 45.5 C55.6 47.7, 49.9 53.5, 48 67 C46.1 53.5, 40.4 47.7, 33 45.5 C40.4 43.3, 46.1 37.5, 48 25 Z" fill="#FFFDF7"/>
+            <path d="M48 77 L48 87" stroke="#B45309" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+          <span class="brand-name">Bodhi · <span class="brand-deva">कौशल</span></span>
+        </div>
+        <div class="eyebrow">Certificate of Completion</div>
+      </div>
+
+      <div>
+        <div class="presented">This certifies that</div>
+        <div class="learner-name">{name}</div>
+        <div class="completed-line">has successfully completed the fundamentals track for</div>
+        <div class="course-title">{course}</div>
+        <div class="score-seal">★ Final Assessment Score: {score}%</div>
+      </div>
+
+      <div style="width:100%;">
+        <div class="meta-row">
+          <div class="meta-col">Date Issued<strong>{date_str}</strong></div>
+          <div class="meta-col center">Certificate ID<strong style="font-family:monospace;">{cert_id}</strong></div>
+          <div class="meta-col right">Issued By<strong>Bodhi Learning</strong></div>
+        </div>
+        <div class="disclaimer">{disclaimer}</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>"""
+    return doc.encode("utf-8")
+
+
+def build_certificate_pdf(cert: dict[str, Any]) -> bytes:
+    """Render a crisp A4 landscape vector PDF certificate (Chrome/Edge + PyMuPDF fallback)."""
+    from backend.features.spaces.exporters import render_html_to_pdf_bytes
+
+    html_bytes = build_certificate_html(cert)
+    pdf_bytes = render_html_to_pdf_bytes(html_bytes, timeout_sec=35)
+    if pdf_bytes:
+        return pdf_bytes
+
+    # Clean landscape fallback via PyMuPDF
+    import fitz
+
+    doc = fitz.open()
+    page = doc.new_page(width=842, height=595)
+    page.draw_rect(fitz.Rect(24, 24, 818, 571), color=(0.11, 0.10, 0.09), width=2.5)
+    page.draw_rect(fitz.Rect(34, 34, 808, 561), color=(0.85, 0.47, 0.02), width=1.5)
+    page.insert_text((340, 110), "BODHI  |  KAUSHAL", fontsize=18, fontname="hebo", color=(0.71, 0.33, 0.04))
+    page.insert_text((285, 145), "CERTIFICATE OF COMPLETION", fontsize=16, fontname="hebo", color=(0.11, 0.10, 0.09))
+    page.insert_text((210, 260), str(cert.get("learner_name") or "Learner"), fontsize=34, fontname="tibo", color=(0.11, 0.10, 0.09))
+    page.insert_text((210, 320), f"Completed: {cert.get('stack_title') or 'Course'}", fontsize=20, fontname="helv", color=(0.25, 0.23, 0.21))
+    page.insert_text((210, 370), f"Score: {cert.get('score', 0)}%   |   ID: {cert.get('cert_id', '')}", fontsize=13, fontname="helv", color=(0.45, 0.42, 0.38))
+    page.insert_text((210, 520), str(cert.get("disclaimer") or ""), fontsize=9, fontname="helv", color=(0.5, 0.48, 0.45))
+    return doc.tobytes()

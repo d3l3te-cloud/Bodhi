@@ -3594,10 +3594,22 @@ html[data-theme="light"] .space-card-skeleton .sk-line {
   color: #67e8f9;
 }
 @media (max-width: 860px) {
-  .doubt-fab {
-    display: none !important;
+  .doubt-fab.floating-doubt-btn {
+    display: inline-flex !important;
+    right: 14px;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    align-items: center;
+    font-size: 19px;
+    font-weight: 800;
+    gap: 0;
   }
-  .doubt-fab-lbl { display: none; }
+  .doubt-fab.doubt-fab-hidden { display: none !important; }
+  .doubt-fab-lbl { display: none !important; }
   .doubt-drawer {
     right: 10px;
     left: 10px;
@@ -5756,14 +5768,76 @@ html[data-theme="dark"] .floating-doubt-btn:hover {
   transform: translate(1px, 1px);
   box-shadow: 2px 2px 0 #12131A;
 }
+/* Keep unified draggable Doubt FAB hiding clean inside Parikshan Space */
+.floating-doubt-btn { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.floating-doubt-btn.is-dragging { cursor: grabbing; transform: scale(1.06); transition: none; }
+.floating-doubt-btn.doubt-fab-hidden { display: none !important; }
+.doubt-fab-q { font-size: 16px; font-weight: 800; line-height: 1; }
 @media (max-width: 720px) {
   .floating-doubt-btn {
-    right: 16px;
-    bottom: 82px;
-    padding: 10px 14px;
-    font-size: 13px;
+    right: 14px;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
   }
+  .doubt-fab-q { font-size: 20px; }
 }
+
+/* Public Read-Only Shared Conversation View (/share/<id>) & Modal */
+.share-page-wrap {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 24px 18px 80px;
+  height: 100%;
+  overflow-y: auto;
+}
+.share-page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1.5px solid var(--border);
+  margin-bottom: 18px;
+}
+.share-page-title {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 30px);
+  color: var(--heading);
+  margin: 8px 0 4px;
+}
+.share-page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.share-thread { display: flex; flex-direction: column; gap: 14px; }
+.share-msg {
+  padding: 14px 18px;
+  border-radius: 16px;
+  line-height: 1.58;
+  font-size: 14.5px;
+}
+.share-msg.user {
+  align-self: flex-end;
+  max-width: 82%;
+  background: var(--bubble-user);
+  border: 1px solid var(--bubble-user-border);
+  color: var(--bubble-user-text);
+  font-weight: 500;
+}
+.share-msg.ai {
+  align-self: stretch;
+  background: var(--panel);
+  border: 1.5px solid var(--border);
+}
+.share-url-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+.share-url-row .text-input { flex: 1; font-family: var(--font-mono); font-size: 12.5px; }
 
 /* ===================== PARIKSHAN SPACE TAGGING SYSTEM ===================== */
 .tag-preset-row {
@@ -5811,4 +5885,1299 @@ html[data-theme="dark"] .floating-doubt-btn:hover {
 }
 .space-tag-pill.space-tag-empty {
   opacity: 0.65;
+}
+
+
+/* ===================== BODHI TUTOR — VERIFIED SLIDE DECK STAGE ===================== */
+.tutor-slide-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-y: auto;
+  padding: 14px 18px 20px;
+}
+.tutor-slides-hero-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--amber) 14%, var(--panel));
+  border: 2px solid color-mix(in srgb, var(--amber) 42%, transparent);
+  color: var(--amber);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--amber) 22%, transparent);
+  margin: 0 auto 14px;
+}
+.tutor-hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 30px);
+  color: var(--heading);
+  margin-bottom: 6px;
+  text-align: center;
+}
+.tutor-deck-view {
+  width: min(1020px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tslide-card {
+  background: var(--panel);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 20px;
+  padding: 26px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 360px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+html[data-theme="light"] .tslide-card {
+  background: #FFFFFF;
+  box-shadow: 0 8px 28px rgba(28, 25, 23, 0.08);
+}
+.tslide-card.anim-in {
+  animation: tSlideFade 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes tSlideFade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tslide-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tslide-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tslide-tag {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  color: var(--amber);
+}
+.tslide-src-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  color: var(--emerald);
+  text-decoration: none;
+}
+.tslide-src-pill:hover { background: rgba(52, 211, 153, 0.12); }
+.tslide-counter {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tslide-title {
+  font-family: var(--font-display);
+  font-size: clamp(21px, 2.5vw, 29px);
+  line-height: 1.2;
+  color: var(--heading);
+  border-bottom: 1.5px solid var(--border);
+  padding-bottom: 10px;
+}
+.tslide-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 22px;
+  align-items: center;
+  flex: 1;
+}
+.tslide-grid.has-image {
+  grid-template-columns: 1.25fr 0.9fr;
+}
+.tslide-bullets {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.tslide-bullets li {
+  position: relative;
+  padding-left: 20px;
+  font-size: 15.5px;
+  line-height: 1.48;
+  color: var(--text);
+  opacity: 0;
+  animation: tBulletIn 0.32s ease forwards;
+}
+.tslide-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+@keyframes tBulletIn {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.tslide-formula {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--math-bg);
+  border: 1.5px solid var(--math-border);
+  overflow-x: auto;
+  text-align: center;
+  font-size: 17px;
+}
+.tslide-example {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 3.5px solid var(--teal);
+  background: color-mix(in srgb, var(--teal) 9%, transparent);
+  border-radius: 0 10px 10px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.tslide-fig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px;
+}
+.tslide-fig img {
+  max-width: 100%;
+  max-height: 270px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #FFFFFF;
+}
+.tslide-fig figcaption {
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.35;
+}
+.tslide-fig figcaption a { color: var(--link); }
+.tslide-takeaway {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.tslide-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tslide-nav-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tslide-nav-btn:hover:not(:disabled) { border-color: var(--amber); color: var(--amber); }
+.tslide-nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.tslide-dots { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center; }
+.tslide-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: none;
+  background: var(--border-strong);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+.tslide-dot.active { background: var(--amber); transform: scale(1.3); }
+.tslide-caption-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+}
+.tslide-play-btn {
+  flex-shrink: 0;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
+  background: color-mix(in srgb, var(--amber) 12%, transparent);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tslide-caption {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+  flex: 1;
+}
+.toverlay-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.tnotes-body { max-height: 58dvh; overflow-y: auto; padding-right: 6px; }
+.tutor-mic-btn.recording {
+  background: rgba(34, 211, 238, 0.22);
+  border-color: #22d3ee;
+  color: #67e8f9;
+}
+@media (max-width: 780px) {
+  .tslide-card { padding: 18px 16px; min-height: 260px; }
+  .tslide-grid.has-image { grid-template-columns: 1fr; }
+  .tslide-bullets li { font-size: 14.5px; }
+  .tslide-caption-bar { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+/* Tutor Live Research -> Summarize -> Slides Progress Card & Busy Lock */
+.tprog-card {
+  width: min(560px, 94vw);
+  margin: 14px auto 6px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--amber) 45%, transparent);
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.tprog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tprog-label {
+  flex: 1;
+  font-size: 13.5px;
+  color: var(--heading);
+  text-align: left;
+}
+.tprog-pct {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--amber);
+}
+.tprog-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.tprog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--amber), var(--teal));
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tprog-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tprog-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.tprog-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.tprog-step.active { color: var(--amber); font-weight: 700; }
+.tprog-step.active .tprog-dot { background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 24%, transparent); }
+.tprog-step.done { color: var(--emerald); }
+.tprog-step.done .tprog-dot { background: var(--emerald); }
+.tutor-shell.is-busy .tutor-chip,
+.tutor-shell.is-busy #tutorInput,
+.tutor-shell.is-busy #tutorSendBtn,
+.tutor-shell.is-busy #tutorMicBtn {
+  opacity: 0.48;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Home page Tutor mini-lesson preview + multi-source strip */
+.v2-lesson-mini {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.v2-lesson-mini-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.v2-lesson-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hue-tutor, #B388FF) 22%, transparent);
+  color: var(--accent-tutor, #A78BFA);
+}
+.v2-lesson-verified {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--emerald);
+}
+.v2-lesson-mini-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.v2-lesson-mini-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.v2-lesson-formula {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--math-bg);
+  border: 1px solid var(--math-border);
+  color: var(--text);
+}
+.v2-lesson-pill {
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tsrc-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 2px 4px;
+}
+.tsrc-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.tsrc-chip {
+  font-size: 11px;
+  color: var(--link);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  text-decoration: none;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tsrc-chip:hover { border-color: var(--amber); color: var(--amber); }
+
+/* Redesigned clean Sample Paper & Exam Mode setup panel */
+.exm-clean-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+.exm-paper-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.exm-meta-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 115px) minmax(110px, 145px) minmax(170px, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.exm-field {
+  width: 100%;
+  padding: 8px 11px !important;
+  border-radius: 10px !important;
+}
+.exm-ans-toggle {
+  padding-bottom: 8px;
+  white-space: nowrap;
+}
+.exm-qtypes-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.exm-qtypes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.exm-qt.active {
+  background: var(--amber) !important;
+  color: #14110b !important;
+  border-color: var(--amber) !important;
+  font-weight: 700 !important;
+}
+.exm-clean-grid > .exm-gen-btn {
+  align-self: flex-end;
+  min-width: 190px;
+  justify-content: center;
+}
+@media (max-width: 720px) {
+  .exm-meta-row { grid-template-columns: 1fr 1fr; }
+  .exm-ans-toggle { grid-column: span 2; padding-bottom: 0; }
+  .exm-clean-grid > .exm-gen-btn { width: 100%; align-self: stretch; }
+}
+
+
+/* =====================================================================
+   MOBILE & TABLET RESPONSIVE POLISH (ALL PAGES — ZERO HORIZONTAL SCROLL)
+   ===================================================================== */
+html,
+body,
+.app-shell,
+.app-main,
+.mode-view {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+.msg-row,
+.bubble,
+.bubble.assistant,
+.md-content,
+.chat-file-card,
+.studio-main,
+.studio-grid,
+.panel-body,
+.v2-card,
+.ticket-card,
+.tslide-card,
+.k-lesson-card,
+.k-quiz-card,
+.guide-card,
+.step-row,
+.audio-config,
+.exm-paper-grid,
+.share-page-wrap {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.md-content mjx-container,
+.md-content pre,
+.md-content table {
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+.md-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Crisp readable Tutor empty-state subtitle (fixes giant 20px serif override) */
+.tutor-status-text {
+  font-family: var(--font-body) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 1.5 !important;
+  color: var(--muted) !important;
+  max-width: 480px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+/* Never let chat file cards overflow bubble borders */
+.chat-file-card {
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  overflow: hidden;
+}
+.chat-file-card .exp-info {
+  flex: 1 1 140px;
+  min-width: 0;
+  word-break: break-word;
+}
+.chat-file-card .exp-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.msg-footer {
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.cite-row {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.cite-pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  /* Bottom floating nav-dock height clearance (~76px + safe-area) */
+  .landing,
+  .section-hub,
+  .share-page-wrap {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Top islands stay inside 100vw with zero horizontal overflow */
+  .top-islands {
+    padding: 8px 10px !important;
+    gap: 8px !important;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  .brand-island {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .util-island {
+    flex-shrink: 0;
+  }
+
+  /* Home bento grid strictly single-column on phones */
+  .v2-bento,
+  .sculpt-grid {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  .col-7, .col-5, .v2-parikshan-wrap {
+    grid-column: 1 / -1 !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .home-hero-split {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  .v2-kaushal-split {
+    grid-template-columns: 1fr !important;
+  }
+  .marquee-wrap {
+    max-width: 100vw;
+    overflow: hidden !important;
+  }
+
+  /* Parikshan studio tabs scroll smoothly inside container (never widen page!) */
+  .tool-tabs {
+    max-width: 100vw;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-right: 12px;
+  }
+  .tool-tabs::-webkit-scrollbar { display: none; }
+  .tool-tab, .tool-tab-clear { flex-shrink: 0; }
+  .ws-toolbar {
+    flex-wrap: wrap;
+    gap: 8px !important;
+    padding: 10px 12px !important;
+    max-width: 100%;
+  }
+  .ws-doc { min-width: 0; flex: 1 1 160px; }
+  .ws-doc-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Chat bubbles & file cards fit comfortably inside phone width */
+  .chat-scroll {
+    padding: 12px 10px calc(18px + env(safe-area-inset-bottom)) !important;
+  }
+  .bubble.assistant {
+    padding: 12px 12px !important;
+    max-width: 100% !important;
+    width: auto !important;
+  }
+  .bubble.user {
+    max-width: 88% !important;
+    word-break: break-word;
+  }
+  .chat-file-card {
+    padding: 10px 12px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+  .chat-file-card .exp-info {
+    flex: 1 1 calc(100% - 62px) !important;
+  }
+  .chat-file-card .exp-actions {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .chat-file-card .exp-actions:has(> :only-child) {
+    grid-template-columns: 1fr;
+  }
+  .chat-file-card .exp-actions button {
+    width: 100% !important;
+    justify-content: center;
+  }
+  /* Keep Parikshan chat composer cleanly ABOVE floating bottom nav-dock */
+  .chat-composer {
+    padding: 8px 10px calc(84px + env(safe-area-inset-bottom)) !important;
+    gap: 6px !important;
+    max-width: 100vw;
+    box-sizing: border-box;
+  }
+  .chat-composer textarea {
+    font-size: 16px !important;
+    min-width: 0;
+  }
+  .tab-panel > .panel-body {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Tutor dock sits cleanly ABOVE the floating bottom nav-dock! */
+  .tutor-topbar {
+    padding: 10px 12px 6px !important;
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+    max-width: 100vw;
+  }
+  .tutor-top-right {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px !important;
+  }
+  .tutor-slide-stage {
+    padding: 8px 12px 14px !important;
+    max-width: 100vw;
+  }
+  .tutor-hero-title {
+    font-size: 22px !important;
+    padding: 0 6px;
+  }
+  .tutor-status-text {
+    font-size: 13.5px !important;
+    padding: 0 8px;
+  }
+  .tutor-starters {
+    gap: 7px !important;
+    padding: 0 4px;
+    justify-content: center;
+  }
+  .tutor-chip {
+    font-size: 12.5px !important;
+    padding: 7px 12px !important;
+  }
+  .tutor-dock-wrap {
+    padding: 6px 10px calc(84px + env(safe-area-inset-bottom)) !important;
+    max-width: 100vw;
+    background: linear-gradient(to top, var(--bg) 78%, transparent);
+  }
+  .tutor-dock {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 5px 6px !important;
+    gap: 6px !important;
+  }
+  .tutor-dock input {
+    font-size: 16px !important;
+    min-width: 0;
+  }
+  .tutor-disclaimer {
+    font-size: 10.5px !important;
+    line-height: 1.3;
+    padding: 4px 6px 0;
+  }
+
+  /* Keep floating "?" Doubt button clear of BOTH nav-dock AND Tutor input dock */
+  .doubt-fab.floating-doubt-btn {
+    bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+    right: 12px !important;
+  }
+  body.in-tutor .doubt-fab.floating-doubt-btn {
+    bottom: calc(154px + env(safe-area-inset-bottom)) !important;
+    right: 12px !important;
+  }
+
+  /* Griha & Kaushal cards & forms fit cleanly with zero horizontal overflow */
+  .mod-form-card,
+  .guide-card,
+  .k-lesson-card,
+  .k-quiz-card {
+    padding: 14px 12px !important;
+    max-width: 100% !important;
+  }
+  .step-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .step-illus-box {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .flowchart-strip {
+    max-width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Audio Studio & control strips wrap cleanly */
+  .control-strip,
+  .audio-cfg-row {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    max-width: 100%;
+  }
+  .seg-group {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .focus-input,
+  .focus-input.wide,
+  .exm-textarea {
+    font-size: 16px !important;
+    max-width: 100%;
+  }
+  .exm-setup {
+    padding: 12px !important;
+    max-width: 100%;
+  }
+  .active-space-crumb {
+    max-width: 100vw;
+    overflow: hidden;
+    padding: 6px 10px !important;
+  }
+  .crumb-title {
+    max-width: 48vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ===================== KAUSHAL SEPARATE THEORY/QUIZ + GRIHA PAGE + MOBILE FIXES ===================== */
+.k-pane-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  margin-bottom: 14px;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.k-pane-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.k-pane-tab.active {
+  background: var(--panel);
+  color: var(--heading);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.k-pane-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.griha-page-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 860px) {
+  .section-inner {
+    padding: 12px 12px calc(108px + env(safe-area-inset-bottom)) !important;
+    max-width: 100vw !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+  }
+  .course-layout,
+  .course-main,
+  #kModuleContent,
+  #kaushalCourseView {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .course-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  .course-rail {
+    display: flex !important;
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x mandatory;
+    gap: 8px !important;
+    padding: 2px 2px 8px !important;
+    max-width: 100% !important;
+  }
+  .k-mod-btn {
+    flex: 0 0 auto !important;
+    width: 72vw !important;
+    max-width: 260px !important;
+    scroll-snap-align: start;
+    box-sizing: border-box !important;
+  }
+  .k-mod-meta {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .k-mod-meta strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .k-pane-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .k-pane-tab {
+    text-align: center;
+    padding: 9px 8px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .k-lesson-card,
+  .k-quiz-card,
+  .guide-card,
+  .safety-stop-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 15px 13px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+  .k-lesson-card h2,
+  .k-quiz-card h2,
+  .guide-card h2 {
+    font-size: 20px !important;
+    line-height: 1.25 !important;
+  }
+  .k-objective,
+  .k-practice,
+  .k-example,
+  .q-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .k-example pre {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    white-space: pre !important;
+    box-sizing: border-box !important;
+  }
+  .k-pane-footer .btn-amber,
+  .k-pane-footer .ghost-btn {
+    flex: 1 1 140px;
+    justify-content: center;
+    text-align: center;
+  }
+  .guide-save-bar {
+    flex-direction: column !important;
+  }
+  .guide-save-bar .text-input,
+  .guide-save-bar .btn-amber {
+    width: 100% !important;
+    font-size: 16px !important;
+  }
+}
+
+/* ===================== KAUSHAL FULL-WIDTH DESKTOP + BACK BTNS + PASSWORD AUTH ===================== */
+#view-kaushal.in-course .section-inner {
+  max-width: 100% !important;
+  width: 100% !important;
+  padding: 0 18px !important;
+  box-sizing: border-box !important;
+}
+#view-kaushal .course-layout {
+  grid-template-columns: 270px minmax(0, 1fr);
+  width: 100%;
+  max-width: 100%;
+}
+#view-kaushal .course-main,
+#view-kaushal #kModuleContent,
+#view-kaushal .k-lesson-card,
+#view-kaushal .k-quiz-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
+}
+#view-kaushal .k-example pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.back-home-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@media (max-width: 860px) {
+  #view-kaushal.in-course .section-inner {
+    padding: 12px 12px calc(108px + env(safe-area-inset-bottom)) !important;
+  }
+  #view-kaushal .course-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Email + Password Auth UI (Gate & Modal) */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  margin: 10px 0 12px;
+}
+.auth-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.auth-tab.active {
+  background: var(--panel);
+  color: var(--heading);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.auth-form .text-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 14.5px;
+}
+.auth-pass-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.auth-pass-wrap .text-input {
+  padding-right: 58px;
+}
+.auth-eye-btn {
+  position: absolute;
+  right: 8px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+.auth-eye-btn:hover { color: var(--amber); }
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.auth-google-alt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.auth-feedback {
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  line-height: 1.4;
+  text-align: left;
+}
+.auth-feedback.err {
+  background: rgba(251, 113, 133, 0.12);
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  color: var(--rose);
+}
+.auth-feedback.ok {
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: var(--emerald);
+}
+
+/* Wide desktop layout — use full screen space comfortably on large monitors */
+@media (min-width: 1100px) {
+  .landing-inner,
+  .section-inner,
+  .hub-inner,
+  .share-page-wrap {
+    max-width: 1520px !important;
+    width: 100% !important;
+    padding-left: clamp(20px, 3vw, 44px) !important;
+    padding-right: clamp(20px, 3vw, 44px) !important;
+    box-sizing: border-box;
+  }
+  .spaces-grid {
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)) !important;
+  }
+  .cached-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
+  }
+  .tutor-deck-view {
+    width: min(1240px, 96%) !important;
+  }
+}
+
+/* ===================== REDESIGNED AUTH GATE + CLEAN DOUBT BTN + FRAMED CERTIFICATE ===================== */
+.auth-gate-card {
+  max-width: 440px !important;
+  width: min(440px, 92vw) !important;
+  padding: 32px 28px 26px !important;
+  border-radius: 24px !important;
+  border: 2.5px solid var(--border-strong) !important;
+  background: var(--panel) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42), 6px 6px 0 color-mix(in srgb, var(--amber) 32%, transparent) !important;
+  text-align: center;
+}
+html[data-theme="light"] .auth-gate-card {
+  background: #FFFFFF !important;
+  border-color: #1C1917 !important;
+  box-shadow: 6px 6px 0 #1C1917, 0 20px 52px rgba(28, 25, 23, 0.14) !important;
+}
+.auth-gate-emblem {
+  width: 58px !important;
+  height: 58px !important;
+  margin-bottom: 10px;
+}
+.auth-gate-card h1 {
+  font-family: var(--font-display) !important;
+  font-size: 30px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  color: var(--heading);
+  margin-bottom: 6px;
+}
+.auth-gate-sub {
+  font-family: var(--font-body) !important;
+  font-size: 13.5px !important;
+  color: var(--muted) !important;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.auth-google-primary {
+  width: 100%;
+  height: 48px;
+  border-radius: 14px;
+  border: 2px solid var(--border-strong);
+  background: #FFFFFF;
+  color: #1C1917;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(28, 25, 23, 0.14);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+.auth-google-primary:hover {
+  transform: translateY(-1px);
+  background: #FFFDF7;
+  box-shadow: 0 5px 0 rgba(28, 25, 23, 0.18);
+}
+.auth-google-primary:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(28, 25, 23, 0.12); }
+
+/* Clean Doubt button icon/label (no double question mark!) */
+.doubt-fab-q-mob { display: none; font-size: 20px; font-weight: 800; line-height: 1; }
+.doubt-fab-ico { display: inline-block; flex-shrink: 0; }
+@media (max-width: 860px) {
+  .doubt-fab-ico { display: none !important; }
+  .doubt-fab-q-mob { display: inline-block !important; }
+  .doubt-fab-lbl { display: none !important; }
+}
+
+/* Framed Certificate Preview */
+.cert-card.cert-framed {
+  background: #FAF5EB !important;
+  color: #1C1917 !important;
+  border: 2.5px solid #1C1917 !important;
+  border-radius: 14px !important;
+  padding: 8px !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.25);
+}
+.cert-inner-frame {
+  border: 1.8px solid #D97706;
+  border-radius: 9px;
+  padding: 26px 22px 20px;
+  background: radial-gradient(circle at 50% 0%, #FFFBEB 0%, #FAF5EB 65%, #F3E9D2 100%);
+  text-align: center;
+}
+.cert-brand {
+  font-family: Georgia, serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1C1917;
+  margin-bottom: 4px;
+}
+.cert-inner-frame .cert-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #B45309;
+  margin-bottom: 12px;
+}
+.cert-sub { font-size: 12.5px; color: #57534E; margin: 4px 0; }
+.cert-name {
+  font-family: Georgia, serif !important;
+  font-size: clamp(24px, 4vw, 34px) !important;
+  color: #1C1917 !important;
+  display: inline-block;
+  border-bottom: 2px solid #D97706;
+  padding: 0 18px 6px;
+  margin: 6px 0 10px;
+}
+.cert-course {
+  font-family: Georgia, serif !important;
+  font-size: clamp(18px, 2.5vw, 22px) !important;
+  color: #1C1917 !important;
+  margin: 4px 0 10px;
+}
+.cert-score-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 15px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  border: 1.5px solid #D97706;
+  color: #92400E;
+  font-size: 12.5px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.cert-inner-frame .cert-meta {
+  border-top: 1px solid #E5D9C3;
+  padding-top: 10px;
+  color: #57534E;
+}
+.cert-inner-frame .cert-meta strong,
+.cert-inner-frame .cert-meta code { color: #1C1917; }
+.cert-inner-frame .cert-disclaimer { color: #78716C; margin-top: 8px; font-size: 10.5px; }
+.cert-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.cert-actions .ghost-btn {
+  border-color: #1C1917;
+  color: #1C1917;
+  background: #FFFFFF;
+}
+
+/* Anchor-based Kaushal course cards keep exact card layout */
+a.cached-card.k-stack-card {
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
 }

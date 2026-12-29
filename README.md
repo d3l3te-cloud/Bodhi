@@ -22,10 +22,10 @@
 
 Bodhi is organized around **four integrated pillars** on the landing page:
 
-- **Kaushal (कौशल)** — Structured tech & skills courses with progressive 5-module roadmaps, lazy-loaded lessons, worked examples, `70%+` unlock quizzes (with saved-answer review & reattempt), final assessment, and verifiable basics certificates.
-- **Griha (गृह)** — Everyday living guides (home skills, organization, gardening, recipes, safe low-risk fixes) with interactive flowcharts, step checklists, timers, and pre-flight safety hazard refusals.
-- **Parikshan (परीक्षण)** — The document analysis, study, and exam hub. Upload PDFs or study documents, analyze them with grounded Chat, create summaries and revision materials, use Audio Studio and flashcards, and prepare with Exam Mode, timed quizzes, and MathJax 3 vector PDF / HTML / DOCX / CSV / MD exports.
-- **Tutor (गुरु · Beta)** — Voice-first live teacher with 60fps speech-synced visual animations, dual verification, locked fullscreen focus mode, timed quizzes, and on-demand MathJax PDF notes.
+- **Kaushal (कौशल)** — Structured tech & skills courses with duplicate-course prevention, shareable `/kaushal/<slug>` URLs, progressive 5-module roadmaps, separated **Theory & Example** and **Quiz** tabs (`70%+` unlock, saved-answer review & reattempt), final assessment, and **`Get Your Certificate`** (clean Print view, A4 Landscape PDF & 1920×1358 PNG).
+- **Griha (गृह)** — Everyday living guides (home skills, organization, gardening, recipes, safe low-risk fixes) opening in a dedicated guide view with interactive flowcharts, step checklists, timers, and pre-flight safety hazard refusals.
+- **Parikshan (परीक्षण)** — Document analysis, study, and exam hub (`/parikshan/<space_id>`). Upload PDFs or study documents, analyze with grounded Chat (plus public read-only `/share/<id>` links), create summaries and revision materials, use Audio Studio and flashcards, and prepare with Exam Mode, Sample Paper PYQ research, and MathJax 3 vector PDF / HTML / DOCX / CSV / MD exports.
+- **Tutor (गुरु · Beta)** — Verified slide-deck teacher powered by multi-source research (Wikipedia, Wikibooks, OpenAlex, DuckDuckGo, Wikimedia Commons), 2-stage Sarvam-105B synthesis with live progress tracking, `.wav`-cached spoken narration (`saaras:v4` + `bulbul:v4-flash`), timed quizzes, and authenticated MathJax PDF/HTML deck & notes downloads.
 
 ---
 
@@ -49,19 +49,19 @@ Bodhi is organized around **four integrated pillars** on the landing page:
 - **Context-Grounded Chat, Summaries, Flashcards, Infographics, Quizzes & File Studio** — Markdown + MathJax 3, one-click **`Translate`**, in-chat quiz mode, and standalone HTML/PDF/DOCX/CSV/MD downloads.
 
 ### Kaushal (Technology & Skills)
-- **Fast Outline + Lazy-Loaded Modules** (`backend/features/kaushal/service.py`) — Generates a 5-module roadmap first, then generates & caches each full module lesson, example, practice task, and 3-question quiz on demand.
-- **Resilient JSON Parsing** (`backend/core/sarvam_client.py`) — Outer-only Markdown fence stripping so inner ```` ```python ```` / ```` ```rust ```` code blocks never break `json.loads()`.
-- **Sequential `70%+` Unlock + Full Quiz Review & Reattempt** (`frontend/modules.js`) — Instant rail refresh & **`Next: Module N →`** button on pass; previously submitted module quizzes and final tests open in **Review Mode** (green/red badges, explanations, score pill, and **`↻ Reattempt`** button), synced cross-device via `kaushal_progress.quiz_scores`.
-- **Responsive Mobile/Tablet Layout** — Horizontal swipeable module rail on `<= 820px`, full-width stacked controls (`16px` inputs), wrapping quiz options, and horizontally scrollable code blocks.
+- **Fast Outline + Lazy-Loaded Modules + Duplicate Prevention** (`backend/features/kaushal/service.py`) — Checks normalized core tokens, synonyms (`cpp`/`c++`, `js`/`javascript`, `py`/`python`, `dsa`, etc.), and fuzzy similarity before generating so similar courses aren't duplicated; generates a 5-module roadmap first and lazy-loads full lessons & quizzes on demand.
+- **Direct Course URLs (`/kaushal/<slug>`) & Copy Link** (`frontend/modules.js`, `frontend/app.js`) — Every course card links directly to `/kaushal/<slug>` with refresh & browser history support.
+- **Separated Theory & Quiz Tabs + `70%+` Unlock + Review/Reattempt** (`frontend/modules.js`) — Clean **Theory & Example** and **Quiz** tabs per module, instant rail refresh, **`Next: Module N →`** on pass, and synced cross-device review/reattempt.
+- **Get Your Certificate (Print / PDF / PNG)** (`backend/features/kaushal/service.py`, `router.py`, `frontend/modules.js`) — Framed completion certificate with **`Get Your Certificate`**, standalone A4 landscape print view (`/api/kaushal/certificates/{cert_id}/view`), A4 vector PDF (`/pdf`), and 1920×1358 PNG Canvas export.
 
 ### Instant Doubt Solver & `Ask Bodhi` Selection Pill
 - **Floating Draggable FAB & Window** (`frontend/doubt.js`) — Drag the `? Doubt` button (persisted in `localStorage`) or the **Quick Doubt Solver** window header anywhere outside Parikshan.
 - **Hidden FAB in Parikshan + `Ask Bodhi` on Selection** — Inside Parikshan, the `? Doubt` FAB is hidden; selecting any phrase shows a floating **`Ask Bodhi`** chip that opens the drawer with **only the selected text** in the user bubble and the surrounding message sent silently as background context.
 - **Conversational Memory, Multilingual Auto-Switch & Site Guide** (`backend/features/chat/router.py`) — Keeps 12 turns of history until closed, defaults to `Auto` language (correctly handling follow-ups like `"in bangla"` or `"hindi me"`), and includes `BODHI_SITE_GUIDE` for site navigation help.
 
-### Authentication, Per-User Isolation & Sync
-- **Supabase Google OAuth + Mandatory Gate** — Same-origin API requests use `Authorization: Bearer <jwt>`; protected media and downloads use authenticated fetches and blob URLs rather than URL tokens. Guest mode is development-only.
-- **Dual Storage** (`backend/core/supabase_sync.py`, `backend/core/storage.py`) — Syncs Spaces, chats, source texts, files/audio (private bucket `bodhi-files`), Kaushal progress, and Tutor sessions to Supabase when configured, with automatic local JSON fallback.
+### Authentication, Per-User Isolation & Local Fallback
+- **Supabase Google OAuth + Email/Password** — Supports Google sign-in and Email + Password sign-in/sign-up; same-origin API requests use `Authorization: Bearer <jwt>`, and protected downloads use authenticated blob fetches.
+- **Automatic Local Mode Fallback** (`backend/core/supabase_client.py`, `backend/core/storage.py`) — When `IS_PRODUCTION` is false and no Supabase keys are configured in `.env`, Bodhi runs locally on `data/` + `localStorage` requiring only `SARVAM_API_KEY`. When Supabase is configured, Spaces, chats, files, Kaushal progress, and Tutor sessions sync to Supabase.
 
 ---
 
@@ -100,18 +100,17 @@ backend/
     kaushal/                            # Kaushal courses, lazy modules, 70% quizzes & certificates
     griha/                              # Griha everyday guides, flowcharts & safety checks
     spaces/                             # Parikshan Spaces, Exam Mode, audio studio & exporters
-    interactive/                        # Bodhi Tutor (Beta) 60fps synced animations & notes
-    chat/                               # Conversational multilingual Doubt Solver & Site Guide
+    interactive/                        # Bodhi Tutor (Beta) multi-source verified slides, TTS cache & PDF/HTML notes
+    chat/                               # Multilingual Doubt Solver, Site Guide & shareable /share/<id> links
 frontend/
-  index.html                            # Single-page shell (4 pillars, modals, Doubt drawer, Ask Bodhi pill)
-  style.css                             # Dark/Light theme, mobile 2-row navbar, responsive styles
-  app.js                                # Parikshan Spaces, caching/skeletons, Live Voice VAD, onboarding
-  modules.js                            # Auth fetch interceptor, Kaushal UI/review/reattempt, Griha UI
-  exam_mode.js                          # Exam Mode UI, custom marks/time/question types, quiz sync
+  index.html                            # Single-page shell (4 pillars, auth gate, modals, Doubt drawer, Ask Bodhi pill)
+  style.css                             # Dark/Light theme, Toy UI papermorphism, responsive mobile & wide desktop CSS
+  app.js                                # Parikshan Spaces, /parikshan & /share routing, caching, Live Voice VAD
+  modules.js                            # Auth fetch/Email+Google UI, Kaushal (/kaushal/<slug>, certificates), Griha UI
+  exam_mode.js                          # Exam Mode UI, PYQ pattern badge, custom marks/time/question types
   doubt.js                              # Floating draggable Doubt FAB/window, Ask Bodhi selection pill
   atmosphere.js                         # Living mood canvas / ambient background effects
-  tutor.js                              # Tutor Beta canvas engine, fast VAD, fullscreen & notes
-  tutor_widgets.js                      # Interactive Tutor visual widgets
+  tutor.js                              # Tutor Beta slide deck UI, live progress polling, VAD, fullscreen & notes
   safe.js                               # DOMPurify / HTML sanitization helpers
   mathjax-config.js                     # MathJax 3 configuration
 ```

@@ -821,6 +821,8 @@ async def api_exam_generate(
         req.source_ids,
     )
     limit_paid_request(request, uid)
+    raw_pattern = (req.pattern_notes or "").strip()
+    safe_pattern = await guard_input(request, uid, "parikshan", raw_pattern) if raw_pattern else ""
     try:
         res = await exam_mode.generate_exam_pack(
             space_id=space_id,
@@ -831,7 +833,7 @@ async def api_exam_generate(
             marks=req.marks,
             duration=req.duration,
             similarity=req.similarity,
-            pattern_notes="",
+            pattern_notes=safe_pattern,
             question_types=req.question_types,
             num_questions=req.num_questions,
             include_answers=req.include_answers,
