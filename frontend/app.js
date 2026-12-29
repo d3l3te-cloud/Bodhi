@@ -257,8 +257,21 @@
       .replace(/ˆ\s*θ|\^\s*θ/g, "θ̂");
   }
 
+  function repairIncompleteMath(text) {
+    let out = String(text || "");
+    const displayDelimiters = (out.match(/\$\$/g) || []).length;
+    if (displayDelimiters % 2 === 1) out += "\n$$";
+    const bracketOpen = (out.match(/\\\[/g) || []).length;
+    const bracketClose = (out.match(/\\\]/g) || []).length;
+    if (bracketOpen > bracketClose) out += "\n\\]";
+    const parenOpen = (out.match(/\\\(/g) || []).length;
+    const parenClose = (out.match(/\\\)/g) || []).length;
+    if (parenOpen > parenClose) out += "\\)";
+    return out;
+  }
+
   function renderRichMarkdown(rawText) {
-    const text = normalizeLegacyMath(rawText);
+    const text = repairIncompleteMath(normalizeLegacyMath(rawText));
     const mathTokens = [];
     const stash = (m) => {
       const idx = mathTokens.length;

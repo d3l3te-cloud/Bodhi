@@ -216,13 +216,20 @@ async def chat_105b(
     temperature: float = 0.35,
     max_tokens: int = 6000,
     reasoning_effort: str = "none",
+    continue_on_length: bool = False,
+    max_continuations: int = 2,
 ) -> str:
     url = f"{get_sarvam_chat_base()}/chat/completions"
+    length_reasons = {"length", "max_tokens", "token_limit", "max_output_tokens"}
 
-    async def _attempt(tokens: int, effort: str) -> tuple[str, str]:
+    async def _attempt(
+        tokens: int,
+        effort: str,
+        request_messages: list[dict[str, str]] | None = None,
+    ) -> tuple[str, str]:
         body: dict[str, Any] = {
             "model": get_sarvam_llm_model(),
-            "messages": messages,
+            "messages": request_messages or messages,
             "temperature": temperature,
             "max_tokens": tokens,
             "reasoning_effort": effort,
@@ -253,8 +260,33 @@ async def chat_105b(
             return content.strip(), str(choice.get("finish_reason") or "stop")
         return "", str(choice.get("finish_reason") or "empty")
 
+    current_messages = [dict(message) for message in messages]
     out, reason = await _attempt(max_tokens, reasoning_effort)
-    if out:
+    if out and reason not in length_reasons:
+        return out
+
+    continuations = 0
+    while out and reason in length_reasons and continue_on_length and continuations < max_continuations:
+        continuations += 1
+        current_messages.append({"role": "assistant", "content": out})
+        current_messages.append(
+            {
+                "role": "user",
+                "content": (
+                    "Continue exactly from where you stopped. "
+                    "Do not repeat any previous text, and finish the answer cleanly."
+                ),
+            }
+        )
+        next_out, reason = await _attempt(max_tokens, "none", current_messages)
+        if not next_out:
+            break
+        out = f"{out.rstrip()}\n\n{next_out.lstrip()}".strip()
+
+    if out and reason not in length_reasons:
+        return out
+    if out and continue_on_length:
+        logger.warning("LLM output remained truncated after %d continuation(s).", continuations)
         return out
 
     # Always retry with reasoning_effort="none" so thinking never starves output tokens
