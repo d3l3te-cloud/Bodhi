@@ -11,6 +11,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Header, HTTPException
 
+from backend.core.config import IS_PRODUCTION
 from backend.core.supabase_client import (
     db_upsert,
     get_supabase_public_config,
@@ -26,13 +27,22 @@ async def auth_status():
     pub = get_supabase_public_config()
     return {
         "enabled": is_supabase_configured(),
-        "mode": "supabase_google_oauth" if is_supabase_configured() else "guest",
+        "guest_allowed": not IS_PRODUCTION,
+        "mode": (
+            "supabase_google_oauth"
+            if is_supabase_configured()
+            else "unavailable"
+            if IS_PRODUCTION
+            else "guest"
+        ),
         "providers": ["google"],
         "supabase": pub,
         "message": (
             "Google OAuth via Supabase ready."
             if is_supabase_configured()
-            else "Guest mode active — add SUPABASE_URL, SUPABASE_ANON_KEY & SUPABASE_SERVICE_ROLE_KEY to .env to enable Google OAuth & cloud caching."
+            else "Authentication is not configured."
+            if IS_PRODUCTION
+            else "Guest mode active — add Supabase credentials to enable Google OAuth and cloud sync."
         ),
     }
 
@@ -43,6 +53,11 @@ async def auth_me(authorization: Optional[str] = Header(default=None)):
         user = await verify_user_token(authorization)
         if user:
             return {"authenticated": True, "user": user}
+    if IS_PRODUCTION:
+        raise HTTPException(
+            status_code=401,
+            detail="Google sign-in is required to access Bodhi.",
+        )
     return {
         "authenticated": False,
         "user": {"id": "guest", "name": "Guest Learner", "email": "", "avatar_url": "", "role": "guest"},

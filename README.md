@@ -36,14 +36,14 @@ Bodhi is organized around **four integrated pillars** on the landing page:
 - **Transparent Bodhi Brand Kit** (`brand/`) — Cut-paper folded Bodhi leaf + 4-point enlightenment spark SVGs (`bodhi-logo-short.svg`, `bodhi-logo-transparent.svg`, `bodhi-logo-full.svg`, `bodhi-logo-full-light.svg`) with zero background box so they adapt cleanly to any surface.
 
 ### Parikshan (Document Analysis + Study + Exam Hub)
-- **Multi-Source PDF Workspaces** — Create, inline-rename, color-code, and manage per-user isolated Spaces with **stale-while-revalidate local caching**, shimmer skeleton cards, and a subtle `Syncing…` indicator.
+- **Multi-Source Study Workspaces** — Upload private PDF, DOCX, or TXT sources (10 MB and 100 pages maximum), then create grounded Parikshan study content from selected material.
 - **Mobile Add-Source Onboarding** — Opening an empty Space on mobile/tablet (`<= 960px`) spotlights the `◧` Sources button with a floating tooltip (`Open Sources` / `Got it`, persisted in `localStorage`).
-- **Exam Mode** (`backend/features/spaces/exam_mode.py`, `frontend/exam_mode.js`) — Works **with or without uploaded PDFs**:
+- **Exam Mode** (`backend/features/spaces/exam_mode.py`, `frontend/exam_mode.js`) — Requires selected uploaded study material:
   - Modes: **Explain**, **Formulas**, **Revision**, **Quiz** (with cross-device saved attempt sync), and **Sample Paper**.
   - Custom **Full Marks** (`5–500`), **Time / Duration**, selectable **Question Types** (`MCQ`, `Short`, `Long`, `Numericals`, `Derivations`, `Case Study`, `True/False`, `Fill Blanks`, `Coding`), plus natural-language prompt overrides.
   - Second-pass **marks audit** (counts `OR` internal-choice pairs once and strips draft thinking notes).
 - **Real MathJax 3 Vector PDF Exports** (`backend/features/spaces/exporters.py`) — Renders standalone HTML with MathJax 3 via headless **Google Chrome** / **Microsoft Edge** (PyMuPDF Story fallback) using written-style `@media print` CSS (no gray scrollbars).
-- **HD PDF Parsing** — Async **Sarvam Document AI (Akshar)** pipeline (`output_format="md"`) with `PyMuPDF` fallback and a floating **PDF Pages / Extracted Text** viewer.
+- **PDF Parsing** — Async **Sarvam Document AI (Akshar)** pipeline (`output_format="md"`) with `PyMuPDF` fallback, bounded PDF/DOCX inspection, TXT support, and a sandboxed file preview.
 - **Live Voice Mode** — Fullscreen obsidian voice stage with a 60fps fluid orb, **16 kHz mono WAV** capture, **fast adaptive VAD** (`140ms` echo cooldown, `3`-frame trigger, `900ms` silence hang time), live subtitles, 17 voice personas, and auto language switching.
 - **Audio Studio** — Brief, Deep Dive, and Conversation podcast modes with waveform visualizer, scrub bar, speed control, collapsible transcript, and per-Space episode library.
 - **Context-Grounded Chat, Summaries, Flashcards, Infographics, Quizzes & File Studio** — Markdown + MathJax 3, one-click **`Translate`**, in-chat quiz mode, and standalone HTML/PDF/DOCX/CSV/MD downloads.
@@ -60,7 +60,7 @@ Bodhi is organized around **four integrated pillars** on the landing page:
 - **Conversational Memory, Multilingual Auto-Switch & Site Guide** (`backend/features/chat/router.py`) — Keeps 12 turns of history until closed, defaults to `Auto` language (correctly handling follow-ups like `"in bangla"` or `"hindi me"`), and includes `BODHI_SITE_GUIDE` for site navigation help.
 
 ### Authentication, Per-User Isolation & Sync
-- **Supabase Google OAuth + Mandatory Gate** (when configured) — Same-origin `/api/*` `fetch` interceptor attaches `Authorization: Bearer <jwt>`, and media/iframe/download URLs carry `?token=<jwt>`.
+- **Supabase Google OAuth + Mandatory Gate** — Same-origin API requests use `Authorization: Bearer <jwt>`; protected media and downloads use authenticated fetches and blob URLs rather than URL tokens. Guest mode is development-only.
 - **Dual Storage** (`backend/core/supabase_sync.py`, `backend/core/storage.py`) — Syncs Spaces, chats, source texts, files/audio (private bucket `bodhi-files`), Kaushal progress, and Tutor sessions to Supabase when configured, with automatic local JSON fallback.
 
 ---
@@ -92,6 +92,7 @@ backend/
     supabase_client.py                  # Supabase REST/Storage/JWT helpers
     supabase_sync.py                    # Cloud sync for Spaces, source texts, files & Tutor sessions
   auth/router.py                        # Supabase Google OAuth status & profile sync
+  security/                             # Input/upload validation, limits, error sanitizers & tests
   sql/
     002_bodhi_spaces_tutor_schema.sql   # RLS schema for spaces, source texts, files & tutor sessions
     003_grant_service_role.sql          # Explicit service_role GRANTs (fixes 403 / 42501)
@@ -110,6 +111,9 @@ frontend/
   doubt.js                              # Floating draggable Doubt FAB/window, Ask Bodhi selection pill
   atmosphere.js                         # Living mood canvas / ambient background effects
   tutor.js                              # Tutor Beta canvas engine, fast VAD, fullscreen & notes
+  tutor_widgets.js                      # Interactive Tutor visual widgets
+  safe.js                               # DOMPurify / HTML sanitization helpers
+  mathjax-config.js                     # MathJax 3 configuration
 ```
 
 ---
@@ -133,6 +137,7 @@ SARVAM_API_KEY=your_sarvam_api_key_here
 SARVAM_BASE_URL=https://api.sarvam.ai/v2
 SARVAM_MODEL=sarvam-105b
 PORT=8000
+APP_ENV=development
 
 # Optional: Supabase Google OAuth & cross-device sync
 SUPABASE_URL=your_supabase_project_url
@@ -141,6 +146,13 @@ SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 ```
 
 > **Security:** `.env`, `data/`, and `projects/` are gitignored. Never commit API keys, service role keys, or private uploaded PDFs.
+
+### Security behavior and deployment
+- Set `APP_ENV=production` in production and configure Supabase Auth; requests fail closed when production authentication is unavailable.
+- Parikshan generation requires selected study material. Uploads accept PDF, DOCX, and UTF-8 TXT up to 10 MB and 100 pages; PDF parsing is time-bounded. Do not upload identity documents or marksheets.
+- Browser-rendered Markdown is sanitized with DOMPurify. File previews use sandboxed iframes; security headers restrict framing to the same origin.
+- In-memory request quotas protect a single server process and reset on restart. Use a shared limiter such as Redis before deploying multiple workers or replicas.
+- Configure HTTPS at the reverse proxy. Keep Supabase service-role credentials server-side and enforce RLS on private storage and database tables.
 
 ### 3. Supabase setup (optional, for Google Sign-In & cloud sync)
 1. Run [backend/sql/002_bodhi_spaces_tutor_schema.sql](backend/sql/002_bodhi_spaces_tutor_schema.sql) in the Supabase SQL Editor (creates `spaces`, `space_source_texts`, `space_files`, `tutor_sessions` with RLS).

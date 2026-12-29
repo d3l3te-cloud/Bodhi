@@ -344,7 +344,9 @@
       .replace(/\\\([\s\S]*?\\\)/g, stash)
       .replace(/(?<![\\$])\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\$)/g, stash);
     let out = window.marked ? window.marked.parse(safe, { gfm: true, breaks: true }) : esc(safe).replace(/\n/g, "<br>");
-    return out.replace(/@@DBT_M_(\d+)@@/g, (_, i) => tokens[Number(i)] || "");
+    return window.bodhiSanitizeHtml(
+      out.replace(/@@DBT_M_(\d+)@@/g, (_, i) => tokens[Number(i)] || "")
+    );
   }
 
   function addBubble(role, htmlOrText, spokenText = "", lang = "en-IN") {

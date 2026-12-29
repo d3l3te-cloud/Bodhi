@@ -7,13 +7,18 @@ Wires shared core services, the reserved Auth slot, and all three product mode r
 """
 from __future__ import annotations
 
+import logging
+from urllib.parse import quote
+
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Request
+from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.auth.router import router as auth_router
 from backend.core.config import (
+    IS_PRODUCTION,
     BRAND_DIR,
     FRONTEND_DIR,
     LANGUAGES,
@@ -27,15 +32,85 @@ from backend.features.griha.router import router as griha_router
 from backend.features.interactive.router import router as interactive_router
 from backend.features.kaushal.router import router as kaushal_router
 from backend.features.spaces.router import router as spaces_router
+from backend.security.limits import release_job
 
 app = FastAPI(title="Bodhi (बोधि)", version="1.2.0")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+logger = logging.getLogger("bodhi.api")
+CSP = (
+    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; "
+    "script-src 'self' https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
+    "img-src 'self' data: blob: https:; media-src 'self' blob:; "
+    "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net; "
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co; "
+    "frame-src 'self' blob:; worker-src 'self' blob:"
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    request.state.generation_job_key = None
+    try:
+        if "token" in request.query_params:
+            response = JSONResponse(
+                {"detail": "Authentication tokens must be sent in the Authorization header."},
+                status_code=400,
+            )
+        else:
+            public_api_paths = {
+                "/api/auth/status",
+                "/api/auth/me",
+                "/api/status",
+                "/api/chat/status",
+                "/api/interactive/status",
+            }
+            if (
+                IS_PRODUCTION
+                and request.url.path.startswith("/api/")
+                and request.url.path not in public_api_paths
+            ):
+                if not is_supabase_configured():
+                    response = JSONResponse(
+                        {"detail": "Authentication is not configured for this deployment."},
+                        status_code=503,
+                    )
+                elif not request.headers.get("authorization"):
+                    response = JSONResponse(
+                        {"detail": "Google sign-in is required to use Bodhi."},
+                        status_code=401,
+                    )
+                else:
+                    response = await call_next(request)
+            else:
+                response = await call_next(request)
+    finally:
+        job_key = getattr(request.state, "generation_job_key", None)
+        if job_key:
+            release_job(job_key)
+
+    response.headers["Content-Security-Policy-Report-Only"] = CSP
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self)"
+    if request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    warning = getattr(request.state, "input_warning", "")
+    if warning:
+        response.headers["X-Bodhi-Safety-Warning"] = quote(warning[:300], safe="")
+    return response
+
+
+@app.exception_handler(Exception)
+async def hide_unexpected_errors(request: Request, exc: Exception):
+    logger.error(
+        "Unhandled API error for %s %s",
+        request.method,
+        request.url.path,
+        exc_info=(type(exc), exc, exc.__traceback__),
+    )
+    return JSONResponse({"detail": "Could not process request."}, status_code=500)
 
 app.include_router(auth_router)
 app.include_router(spaces_router)

@@ -1,21 +1,28 @@
 """API routes for Phase 2: Kaushal (कौशल — Technology & Skills)."""
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, Header, HTTPException
+import logging
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.core.supabase_client import require_user_id
 from backend.features.kaushal import service
+from backend.security.errors import internal_error
+from backend.security.guard import guard_input, limit_paid_request
 
 router = APIRouter(prefix="/api/kaushal", tags=["kaushal"])
+logger = logging.getLogger("bodhi.kaushal")
 
 
 class GenerateStackReq(BaseModel):
-    stack_name: str = Field(min_length=2, max_length=100)
-    level: str = "beginner"
-    language: str = "en-IN"
+    stack_name: str = Field(min_length=2, max_length=60)
+    level: Literal["beginner", "intermediate"] = "beginner"
+    language: Literal[
+        "en-IN", "hi-IN", "bn-IN", "ta-IN", "te-IN", "mr-IN",
+        "gu-IN", "kn-IN", "ml-IN", "pa-IN", "od-IN",
+    ] = "en-IN"
 
 
 class SubmitQuizReq(BaseModel):
@@ -36,13 +43,16 @@ async def api_list_stacks(authorization: Optional[str] = Header(default=None)):
 
 @router.post("/stacks")
 async def api_get_or_generate_stack(
+    request: Request,
     req: GenerateStackReq,
     authorization: Optional[str] = Header(default=None),
 ):
     uid = await require_user_id(authorization)
+    stack_name = await guard_input(request, uid, "kaushal", req.stack_name)
+    limit_paid_request(request, uid)
     try:
         stack = await service.get_or_generate_stack(
-            stack_name=req.stack_name,
+            stack_name=stack_name,
             level=req.level,
             language=req.language,
             user_id=uid,
@@ -50,9 +60,9 @@ async def api_get_or_generate_stack(
         progress = await service.get_user_progress(stack["slug"], uid)
         return {"stack": stack, "progress": progress}
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Invalid skill request.") from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise internal_error(logger, "Skill course generation", exc) from exc
 
 
 @router.get("/stacks/{slug}")
@@ -67,37 +77,41 @@ async def api_get_stack(slug: str, authorization: Optional[str] = Header(default
 
 @router.post("/stacks/{slug}/modules/{module_index}/generate")
 async def api_generate_module(
+    request: Request,
     slug: str,
     module_index: int,
     authorization: Optional[str] = Header(default=None),
 ):
     uid = await require_user_id(authorization)
+    limit_paid_request(request, uid)
     try:
         return await service.get_or_generate_module(slug, module_index, user_id=uid)
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(status_code=404, detail="Skill stack not found.") from exc
     except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
+        raise HTTPException(status_code=403, detail="Module access denied.") from exc
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Invalid module request.") from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise internal_error(logger, "Module generation", exc) from exc
 
 
 @router.post("/stacks/{slug}/final/generate")
 async def api_generate_final(
+    request: Request,
     slug: str,
     authorization: Optional[str] = Header(default=None),
 ):
     uid = await require_user_id(authorization)
+    limit_paid_request(request, uid)
     try:
         return await service.get_or_generate_final_test(slug, user_id=uid)
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(status_code=404, detail="Skill stack not found.") from exc
     except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
+        raise HTTPException(status_code=403, detail="Final test access denied.") from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise internal_error(logger, "Final test generation", exc) from exc
 
 
 @router.post("/stacks/{slug}/quiz")
@@ -110,11 +124,11 @@ async def api_submit_quiz(
     try:
         return await service.submit_module_quiz(slug, req.module_index, req.answers, user_id=uid)
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(status_code=404, detail="Skill stack not found.") from exc
     except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
+        raise HTTPException(status_code=403, detail="Quiz access denied.") from exc
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Invalid quiz submission.") from exc
 
 
 @router.post("/stacks/{slug}/final")
@@ -127,9 +141,9 @@ async def api_submit_final(
     try:
         return await service.submit_final_test(slug, req.answers, req.learner_name, user_id=uid)
     except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+        raise HTTPException(status_code=404, detail="Skill stack not found.") from exc
     except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc)) from exc
+        raise HTTPException(status_code=403, detail="Final test access denied.") from exc
 
 
 @router.get("/verify/{cert_id}")
