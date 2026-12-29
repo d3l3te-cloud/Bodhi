@@ -361,15 +361,15 @@
       railToggleBtn?.classList.remove("src-spotlight");
       try { localStorage.setItem("bodhi_src_tip_done", "1"); } catch (_) {}
     };
-    maybeShowSrcOnboard = () => {
+    maybeShowSrcOnboard = (force = false) => {
       if (!srcOnboardTip || !activeSpace) return;
       const done = (() => { try { return localStorage.getItem("bodhi_src_tip_done") === "1"; } catch (_) { return false; } })();
       const hasSources = (activeSpace.sources || []).length > 0;
-      const shouldShow = isNarrow() && !done && !hasSources && !spaceStudio.classList.contains("drawer-open");
+      const shouldShow = isNarrow() && (force || !done) && !hasSources && !spaceStudio.classList.contains("drawer-open");
       srcOnboardTip.classList.toggle("hidden", !shouldShow);
       railToggleBtn?.classList.toggle("src-spotlight", shouldShow);
       if (shouldShow && railToggleBtn) {
-        requestAnimationFrame(() => {
+        const positionTip = () => {
           const r = railToggleBtn.getBoundingClientRect();
           if (r.width > 0) {
             const left = Math.max(10, Math.min(r.left - 8, window.innerWidth - 280));
@@ -381,7 +381,9 @@
               arrow.style.left = `${Math.round(arrowLeft)}px`;
             }
           }
-        });
+        };
+        requestAnimationFrame(positionTip);
+        setTimeout(positionTip, 180);
       }
     };
     $("srcOnboardGotItBtn")?.addEventListener("click", dismissSrcOnboard);
@@ -924,16 +926,36 @@
     const name = newSpaceName.value.trim();
     if (!name) { newSpaceName.focus(); return; }
     const tags = newSpaceTags ? newSpaceTags.value.trim() : "";
-    const resp = await fetch("/api/spaces", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, description: tags, accent: "#FF6B9D" }),
-    });
-    if (!resp.ok) { toast("Could not create Space"); return; }
-    const sp = await resp.json();
-    createSpaceModal.classList.add("hidden");
-    await openSpace(sp.id);
-    toast(`Created "${sp.name}"`);
+    const btn = $("confirmCreateSpaceBtn");
+    if (btn) {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = "Creating…";
+    }
+    try {
+      const resp = await fetch("/api/spaces", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, description: tags, accent: "#FF6B9D" }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        toast(data.detail || "Could not create Space. Please try again.");
+        return;
+      }
+      createSpaceModal.classList.add("hidden");
+      await openSpace(data.id);
+      // Always spotlight where to add sources on mobile right after creating a new empty Space!
+      if (maybeShowSrcOnboard) maybeShowSrcOnboard(true);
+      toast(`Created "${data.name}"`);
+    } catch (err) {
+      toast("Network error while creating Space. Please try again.");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Create Space";
+      }
+    }
   }
 
   function deleteSpace(id, name) {
