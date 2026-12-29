@@ -7181,3 +7181,21 @@ a.cached-card.k-stack-card {
   flex-direction: column;
   text-align: left;
 }
+
+/* Inline Beta badge beside Tutor title on Home page */
+.v2-inline-beta {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--hue-tutor, #B388FF) 20%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--hue-tutor, #B388FF) 55%, transparent);
+  color: var(--accent-tutor, #A78BFA);
+  transform: translateY(-2px);
+}
