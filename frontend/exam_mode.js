@@ -1,4 +1,4 @@
-/* Bodhi Parikshan — Exam Mode AI Study Buddy (works with OR without PDF sources!) */
+/* Bodhi Parikshan — Exam Mode grounded in selected study material. */
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) =>
@@ -46,10 +46,10 @@
     if (!sourceBadge) return;
     const ids = (space?.sources || []).filter((s) => s.enabled !== false).map((s) => s.id);
     if (ids.length) {
-      sourceBadge.textContent = `Using ${ids.length} selected PDF${ids.length > 1 ? "s" : ""}`;
+      sourceBadge.textContent = `Using ${ids.length} selected source${ids.length > 1 ? "s" : ""}`;
       sourceBadge.className = "tag-pill teal";
     } else {
-      sourceBadge.textContent = "Topic / Syllabus only · No PDF needed";
+      sourceBadge.textContent = "Upload and select study material";
       sourceBadge.className = "tag-pill amber";
     }
   }
@@ -69,7 +69,7 @@
 
     let html = window.marked ? window.marked.parse(safe, { gfm: true, breaks: true }) : esc(safe).replace(/\n/g, "<br>");
     html = html.replace(/@@EXM_MATH_(\d+)@@/g, (_, i) => tokens[Number(i)] || "");
-    return html;
+    return window.bodhiSanitizeHtml(html);
   }
 
   function typeset(el) {
@@ -103,8 +103,8 @@
 
     const topic = (topicInput?.value || "").trim();
     const srcIds = enabledSourceIds();
-    if (!topic && !srcIds.length) {
-      toast("Enter a topic/syllabus OR upload a PDF source.");
+    if (!srcIds.length) {
+      toast("Upload and select study material before generating.");
       topicInput?.focus();
       return;
     }
@@ -191,16 +191,10 @@
       currentSpace.artifacts.exports.unshift(exp);
       window.bodhiSyncExports?.(currentSpace.artifacts.exports);
 
-      const withTok = (u) => (window.bodhiWithToken ? window.bodhiWithToken(u) : u);
       if (fmt === "html" && exp.preview_url) {
-        window.open(withTok(exp.preview_url), "_blank", "noopener");
+        await window.bodhiOpenExportPreview(exp);
       } else if (exp.url) {
-        const a = document.createElement("a");
-        a.href = withTok(exp.url);
-        a.download = exp.stored_name || `exam-pack.${fmt}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        await window.bodhiDownloadFile(exp.url, exp.stored_name || `exam-pack.${fmt}`);
       }
       toast(`${fmt.toUpperCase()} saved to Files tab!`);
     } catch (err) {
@@ -412,7 +406,7 @@
               <div class="exp-meta">
                 <span>${esc((p.difficulty || "mixed").toUpperCase())}</span>
                 ${p.marks ? `<span>${esc(p.marks)} marks</span>` : ""}
-                <span>${(p.source_names || []).length ? `${p.source_names.length} PDF` : "Topic mode"}</span>
+                <span>${(p.source_names || []).length ? `${p.source_names.length} source${p.source_names.length > 1 ? "s" : ""}` : "Legacy topic mode"}</span>
               </div>
             </div>
             <div class="exp-actions">

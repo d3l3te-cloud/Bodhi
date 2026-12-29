@@ -229,8 +229,14 @@ async def require_user_id(authorization: Optional[str]) -> Optional[str]:
     Returns the verified user UUID, or raises HTTPException(401) if missing/invalid.
     """
     from fastapi import HTTPException
+    from backend.core.config import IS_PRODUCTION
 
     if not is_supabase_configured():
+        if IS_PRODUCTION:
+            raise HTTPException(
+                status_code=503,
+                detail="Authentication is not configured for this deployment.",
+            )
         return None
     if not authorization:
         raise HTTPException(

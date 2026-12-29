@@ -232,7 +232,11 @@ def add_source_to_space(
     page_count: int,
     extraction_engine: str,
     detected_language: str = "en-IN",
+    file_extension: str = ".pdf",
 ) -> dict[str, Any]:
+    extension = file_extension.lower()
+    if extension not in {".pdf", ".docx", ".txt"}:
+        raise ValueError("Unsupported source file type.")
     meta = get_space(space_id)
     if not meta:
         raise FileNotFoundError("Space not found")
@@ -240,12 +244,13 @@ def add_source_to_space(
     source_id = f"src_{uuid.uuid4().hex[:10]}"
     src_dir = _space_sources_dir(space_id) / source_id
     src_dir.mkdir(parents=True, exist_ok=True)
-    (src_dir / "original.pdf").write_bytes(pdf_bytes)
+    (src_dir / f"original{extension}").write_bytes(pdf_bytes)
     (src_dir / "content.txt").write_text(extracted_text, encoding="utf-8")
 
     entry = {
         "id": source_id,
         "filename": filename,
+        "file_type": extension[1:],
         "page_count": page_count,
         "word_count": len(extracted_text.split()),
         "char_count": len(extracted_text),

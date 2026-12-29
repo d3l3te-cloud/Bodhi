@@ -1,5 +1,14 @@
 (() => {
   const $ = (id) => document.getElementById(id);
+  const escapeHtml = (text) =>
+    String(text ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[char]);
+  const newTutorSessionId = () => {
+    const bytes = new Uint8Array(20);
+    crypto.getRandomValues(bytes);
+    return `tut_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  };
 
   // DOM refs
   const shell = $("tutorShell");
@@ -50,7 +59,7 @@
   const LOGICAL_H = 520;
 
   // Session state
-  let sessionId = `tut_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  let sessionId = newTutorSessionId();
   let tutorState = "idle"; // idle | listening | thinking | speaking
   let hasTaught = false;
   let runToken = 0;
@@ -61,6 +70,7 @@
   let playSource = null;
   let ttsCache = new Map();
   let animCache = new Map();
+  let tutorNotesPreviewUrl = null;
   let buyingTimeTimer = null;
   let quizTimerId = null;
   let currentLessonAccent = "#f6b25e";
@@ -1721,7 +1731,7 @@
       const quiz = await resp.json();
       renderTimedQuiz(quiz);
     } catch (err) {
-      quizCard.innerHTML = `<p style="color:var(--rose);">${err.message}</p><button class="tutor-pill-btn" id="tqCloseErr">Close</button>`;
+      quizCard.innerHTML = `<p style="color:var(--rose);">${escapeHtml(err.message)}</p><button class="tutor-pill-btn" id="tqCloseErr">Close</button>`;
       $("tqCloseErr")?.addEventListener("click", () => quizCard.classList.add("hidden"));
     }
   }
@@ -1762,7 +1772,7 @@
           </div>
         </div>
         ${quiz.timed ? `<div class="tq-timer-wrap"><div class="tq-timer-fill" id="tqTimerFill"></div></div>` : ""}
-        <div class="tq-q">${q.question}</div>
+        <div class="tq-q">${window.bodhiRenderMarkdown(q.question)}</div>
         <div class="tq-opts" id="tqOpts"></div>
         <div class="tq-exp hidden" id="tqExp"></div>
         <div style="display:flex;justify-content:flex-end;">
@@ -1817,6 +1827,8 @@
     stopPlayback();
     quizCard.classList.add("hidden");
     notesCard.classList.remove("hidden");
+    if (tutorNotesPreviewUrl) URL.revokeObjectURL(tutorNotesPreviewUrl);
+    tutorNotesPreviewUrl = null;
     notesCard.innerHTML = `<div class="tutor-status-text">Compiling your session notes (PDF & MathJax HTML)…</div>`;
 
     try {
@@ -1830,18 +1842,45 @@
       const kb = (b) => `${(Number(b || 0) / 1024).toFixed(1)} KB`;
       notesCard.innerHTML = `
         <div class="tq-head">
-          <h3 style="font-family:var(--font-display);">${n.title}</h3>
+          <h3 style="font-family:var(--font-display);">${escapeHtml(n.title)}</h3>
           <button class="tutor-pill-btn" id="tnCloseBtn">×</button>
         </div>
         <p style="color:var(--muted);font-size:13.5px;">Your cached Tutor session is ready to download. For crisp MathJax equations, open the HTML version and click <strong>Print / Save PDF</strong>.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <a class="btn-amber" style="text-decoration:none;" href="${n.pdf_url}" download>Download PDF (${kb(n.pdf_size)})</a>
-          <a class="tutor-pill-btn accent" style="text-decoration:none;" href="${n.html_url}" target="_blank" rel="noopener">Open MathJax Notes (${kb(n.html_size)})</a>
-          <a class="tutor-pill-btn" style="text-decoration:none;" href="${n.html_download_url}" download>Download HTML</a>
-        </div>`;
-      $("tnCloseBtn").addEventListener("click", () => notesCard.classList.add("hidden"));
+          <button class="btn-amber" id="tnPdfDownload">Download PDF (${kb(n.pdf_size)})</button>
+          <button class="tutor-pill-btn accent" id="tnOpenHtml">Preview MathJax Notes (${kb(n.html_size)})</button>
+          <button class="tutor-pill-btn" id="tnHtmlDownload">Download HTML</button>
+        </div>
+        <div id="tnPreviewHost"></div>`;
+      $("tnCloseBtn").addEventListener("click", () => {
+        notesCard.classList.add("hidden");
+        if (tutorNotesPreviewUrl) URL.revokeObjectURL(tutorNotesPreviewUrl);
+        tutorNotesPreviewUrl = null;
+      });
+      $("tnPdfDownload").addEventListener("click", () => {
+        window.bodhiDownloadFile(n.pdf_url, `${n.title || "tutor-notes"}.pdf`)
+          .catch((err) => setTutorState("idle", err.message || "Download failed."));
+      });
+      $("tnHtmlDownload").addEventListener("click", () => {
+        window.bodhiDownloadFile(n.html_download_url, `${n.title || "tutor-notes"}.html`)
+          .catch((err) => setTutorState("idle", err.message || "Download failed."));
+      });
+      $("tnOpenHtml").addEventListener("click", async () => {
+        try {
+          if (tutorNotesPreviewUrl) URL.revokeObjectURL(tutorNotesPreviewUrl);
+          tutorNotesPreviewUrl = await window.bodhiFetchFile(n.html_url);
+          const frame = document.createElement("iframe");
+          frame.title = "Tutor notes preview";
+          frame.setAttribute("sandbox", "allow-scripts");
+          frame.src = tutorNotesPreviewUrl;
+          frame.style.cssText = "width:100%;height:55vh;border:1px solid var(--border);border-radius:12px;margin-top:12px;";
+          $("tnPreviewHost").replaceChildren(frame);
+        } catch (err) {
+          setTutorState("idle", err.message || "Could not open notes preview.");
+        }
+      });
     } catch (err) {
-      notesCard.innerHTML = `<p style="color:var(--rose);">${err.message}</p><button class="tutor-pill-btn" id="tnCloseErr">Close</button>`;
+      notesCard.innerHTML = `<p style="color:var(--rose);">${escapeHtml(err.message)}</p><button class="tutor-pill-btn" id="tnCloseErr">Close</button>`;
       $("tnCloseErr")?.addEventListener("click", () => notesCard.classList.add("hidden"));
     }
   }
@@ -2027,7 +2066,7 @@
   newBtn.addEventListener("click", () => {
     stopPlayback(); stopListening(true); clearInterval(quizTimerId);
     ttsCache.clear(); animCache.clear();
-    sessionId = `tut_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    sessionId = newTutorSessionId();
     hasTaught = false; scene.reset();
     topicLbl.textContent = "";
     quizBtn.classList.add("hidden"); notesBtn.classList.add("hidden"); newBtn.classList.add("hidden");

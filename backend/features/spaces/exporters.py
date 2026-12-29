@@ -160,7 +160,7 @@ def build_html_document(title: str, subtitle: str, md_content: str, language: st
       chtml: {{ scale: 1.04 }}
     }};
   </script>
-  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" integrity="sha384-AHAnt9ZhGeHIrydA1Kp1L7FN+2UosbF7RQg6C+9Is/a7kDpQ1684C2iH2VWil6r4" crossorigin="anonymous"></script>
   <style>
     :root {{
       --bg: #0b0a0e; --card: #131218; --text: #f7f5f0; --muted: rgba(247,245,240,0.6);

@@ -12,26 +12,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- Markdown + MathJax 3 (CHTML is faster & lighter than SVG for zero-lag scrolling!) -->
-  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-  <script>
-    window.MathJax = {
-      tex: {
-        inlineMath: [["$", "$"], ["\\(", "\\)"]],
-        displayMath: [["$$", "$$"], ["\\[", "\\]"]],
-        processEscapes: true
-      },
-      options: {
-        skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"]
-      },
-      chtml: {
-        scale: 1.02
-      },
-      startup: {
-        typeset: false
-      }
-    };
-  </script>
-  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
+  <script src="/static/mathjax-config.js"></script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" integrity="sha384-AHAnt9ZhGeHIrydA1Kp1L7FN+2UosbF7RQg6C+9Is/a7kDpQ1684C2iH2VWil6r4" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="/static/style.css?v=20261229c" />
 </head>
 <body>
@@ -350,7 +333,7 @@
       <!-- Mobile/Tablet Drawer Backdrop -->
       <div class="rail-backdrop hidden" id="railBackdrop" aria-hidden="true"></div>
       <!-- Left Rail: Sources inside this Space -->
-      <aside class="sources-rail" id="sourcesRail" aria-label="Space PDF sources">
+      <aside class="sources-rail" id="sourcesRail" aria-label="Space study sources">
         <div class="rail-header">
           <div>
             <h2>Sources</h2>
@@ -380,7 +363,7 @@
         </div>
 
         <label class="dropzone" id="dropzone">
-          <input type="file" id="pdfInput" accept=".pdf,application/pdf" multiple hidden />
+          <input type="file" id="pdfInput" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" multiple hidden />
           <div class="dz-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 16V4"/>
@@ -388,12 +371,12 @@
               <path d="M20 16.5v2.5A2 2 0 0 1 18 21H6a2 2 0 0 1-2-2v-2.5"/>
             </svg>
           </div>
-          <span class="dz-title" id="dzTitle">Add PDF sources</span>
-          <span class="dz-sub">Drop PDF or click · up to 25 MB</span>
+          <span class="dz-title" id="dzTitle">Add study material</span>
+          <span class="dz-sub">Drop PDF, DOCX, or TXT · up to 10 MB · avoid ID cards and marksheets</span>
         </label>
 
         <div class="source-list" id="sourceList">
-          <div class="empty-rail">Add one or more PDFs to this Space to start learning.</div>
+          <div class="empty-rail">Add one or more study documents (PDF, DOCX, or TXT) to this Space to start learning.</div>
         </div>
       </aside>
 
@@ -410,7 +393,7 @@
             <div class="src-onboard-tip hidden" id="srcOnboardTip" role="dialog" aria-live="polite" aria-label="Add source tutorial">
               <div class="src-onboard-arrow" aria-hidden="true"></div>
               <div class="src-onboard-title">Add your sources here</div>
-              <p class="src-onboard-text">Tap <strong>◧</strong> to open Sources and upload PDFs for this Space.</p>
+              <p class="src-onboard-text">Tap <strong>◧</strong> to open Sources and upload study documents for this Space.</p>
               <div class="src-onboard-actions">
                 <button type="button" class="src-onboard-open" id="srcOnboardOpenBtn">Open Sources</button>
                 <button type="button" class="src-onboard-gotit" id="srcOnboardGotItBtn">Got it</button>
@@ -587,7 +570,7 @@
           <div class="panel-body" id="exportBody"></div>
         </div>
 
-        <!-- TAB 8: EXAM MODE (AI Study Buddy — works WITH or WITHOUT PDFs!) -->
+        <!-- TAB 8: EXAM MODE (AI Study Buddy grounded in selected study material) -->
         <div class="tab-panel" id="panel-exam">
           <div class="audio-config exm-setup">
             <div class="exm-setup-top">
@@ -598,10 +581,10 @@
                 <button class="seg" data-val="quiz">Quiz</button>
                 <button class="seg" data-val="paper">Sample Paper</button>
               </div>
-              <span class="tag-pill amber" id="examSourceBadge">Topic / Syllabus only · No PDF needed</span>
+              <span class="tag-pill amber" id="examSourceBadge">Upload and select study material</span>
             </div>
 
-            <textarea id="examTopicInput" class="exm-textarea" rows="2" placeholder="Topic, syllabus, or full paper prompt (e.g. '40 marks, 60 mins paper on Electrostatics with 5 MCQs, 4 numericals &amp; 2 long questions')…" maxlength="6000"></textarea>
+            <textarea id="examTopicInput" class="exm-textarea" rows="2" placeholder="Optional focus based on the selected study material (e.g. '40 marks, 60 mins paper with 5 MCQs, 4 numericals &amp; 2 long questions')…" maxlength="6000"></textarea>
 
             <div class="exm-options-row">
               <div class="cfg-block">
@@ -1041,7 +1024,7 @@
         </div>
       </div>
       <div class="viewer-body">
-        <iframe id="viewerPdfFrame" class="viewer-pdf-frame" title="PDF Viewer"></iframe>
+        <iframe id="viewerPdfFrame" class="viewer-pdf-frame" title="File Preview" sandbox="allow-scripts"></iframe>
         <pre class="source-pre hidden" id="textModalBody"></pre>
       </div>
     </div>
@@ -1147,10 +1130,12 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4" integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js" integrity="sha384-ZRKYEXtLBVeqs9z1WxyeKutCqnkqolS/r1EUWuoUpG4ZKbnRAIXnHhHdnNuiB6CL" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js" integrity="sha384-JEyTNhjM6R1ElGoJns4U2Ln4ofPcqzSsynQkmEc/KGy6336qAZl70tDLufbkla+3" crossorigin="anonymous"></script>
+  <script src="/static/safe.js"></script>
   <script src="/static/app.js?v=20261229c"></script>
   <script src="/static/modules.js?v=20261229b"></script>
   <script src="/static/exam_mode.js?v=20261227"></script>

@@ -134,6 +134,9 @@
   let chosenAccent = "#f6b25e";
   let hubFetchSeq = 0;
   let openSpaceSeq = 0;
+  let viewerObjectUrl = null;
+  let audioObjectUrl = null;
+  let audioLoadSequence = 0;
 
   // Per-user local cache helpers (stale-while-revalidate for instant Parikshan loads)
   function getCacheScope() {
@@ -220,10 +223,6 @@
     toastTimer = setTimeout(() => toastEl.classList.add("hidden"), ms);
   }
 
-  function withTok(url) {
-    return window.bodhiWithToken ? window.bodhiWithToken(url) : url;
-  }
-
   function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
@@ -290,10 +289,11 @@
       ? window.marked.parse(safe, { gfm: true, breaks: true })
       : escapeHtml(safe).replace(/\n/g, "<br>");
 
-    return html.replace(/@@MATH_(\d+)@@/g, (_, idx) => {
+    const restored = html.replace(/@@MATH_(\d+)@@/g, (_, idx) => {
       const raw = mathTokens[Number(idx)] || "";
       return raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     });
+    return window.bodhiSanitizeHtml(restored);
   }
 
   async function typesetMath(el) {
@@ -417,7 +417,7 @@
       if (e.key !== "Escape") return;
       if (spaceStudio.classList.contains("drawer-open")) setDrawerOpen(false);
       if (!textModal.classList.contains("hidden")) {
-        viewerPdfFrame.src = "about:blank";
+        replaceViewerFileUrl(null);
         textModal.classList.add("hidden");
       }
       if (!createSpaceModal.classList.contains("hidden")) createSpaceModal.classList.add("hidden");
@@ -508,7 +508,7 @@
     });
     crumbRenameInput.addEventListener("blur", commitInlineRename);
 
-    // Uploads (multi-PDF supported!)
+    // Uploads (multi-document supported!)
     pdfInput.addEventListener("change", async () => {
       if (pdfInput.files?.length) {
         for (const f of Array.from(pdfInput.files)) await uploadPdf(f);
@@ -540,7 +540,7 @@
     chatSendBtn.addEventListener("click", sendChat);
     $("chatQuizBtn")?.addEventListener("click", () => {
       if (!activeSpace) return;
-      if (!selectedSourceIds().length) { toast("Upload & select at least one PDF source first."); return; }
+      if (!selectedSourceIds().length) { toast("Upload and select study material first."); return; }
       chatInput.value = "Quiz me with 5 questions on the key concepts from these sources.";
       sendChat();
     });
@@ -600,7 +600,7 @@
 
     // Modals
     $("closeTextModal").addEventListener("click", () => {
-      viewerPdfFrame.src = "about:blank";
+      replaceViewerFileUrl(null);
       textModal.classList.add("hidden");
     });
     $("confirmCancelBtn").addEventListener("click", () => {
@@ -739,7 +739,7 @@
     newCard.innerHTML = `
       <div class="new-plus">+</div>
       <div style="font-family:var(--font-display);font-weight:600;">Create new Space</div>
-      <div class="muted-xs">Add PDFs, chat, audio & quizzes</div>
+      <div class="muted-xs">Add study material, chat, audio & quizzes</div>
     `;
     newCard.addEventListener("click", openCreateSpaceModal);
     spacesGrid.appendChild(newCard);
@@ -836,7 +836,7 @@
 
   function deleteSpace(id, name) {
     confirmTitle.textContent = `Delete "${name}"?`;
-    confirmDesc.textContent = "This permanently removes the Space, its uploaded PDFs, chats, and saved audio episodes.";
+    confirmDesc.textContent = "This permanently removes the Space, its uploaded study documents, chats, and saved audio episodes.";
     pendingConfirmAction = async () => {
       await fetch(`/api/spaces/${id}`, { method: "DELETE" });
       removeCache(spaceDetailCacheKey(id));
@@ -984,7 +984,7 @@
     window.bodhiExamMode?.refreshSourceBadge(activeSpace);
 
     if (!sources.length) {
-      sourceList.innerHTML = `<div class="empty-rail">Add one or more PDFs to this Space to start learning.</div>`;
+      sourceList.innerHTML = `<div class="empty-rail">Add one or more study documents to this Space to start learning.</div>`;
       return;
     }
     if (typeof dismissSrcOnboard === "function") dismissSrcOnboard();
@@ -1002,7 +1002,7 @@
           <button class="sc-del" title="Remove source">×</button>
         </div>
         <div class="sc-meta">
-          <span>${s.page_count} pg</span>
+          <span>${escapeHtml(s.file_type || "pdf").toUpperCase()} · ${s.page_count} pg</span>
           <span>·</span>
           <span>${Number(s.word_count || 0).toLocaleString()} w</span>
           <span class="eng-badge ${isDocAi ? "docai" : ""}">${isDocAi ? "HD" : "Parsed"}</span>
@@ -1034,8 +1034,12 @@
 
   async function uploadPdf(file) {
     if (!activeSpace) return;
-    if (!file.name.toLowerCase().endsWith(".pdf")) { toast("Please select a PDF file."); return; }
-    dzTitle.textContent = "Reading PDF…";
+    if (file.size > 10 * 1024 * 1024) { toast("Study documents must be 10 MB or smaller."); return; }
+    if (!/\.(pdf|docx|txt)$/i.test(file.name)) {
+      toast("Upload a PDF, DOCX, or TXT study document.");
+      return;
+    }
+    dzTitle.textContent = "Reading document…";
     toast(`Processing ${file.name}…`, 3800);
 
     const form = new FormData();
@@ -1051,7 +1055,7 @@
     } catch (err) {
       toast(err.message, 4000);
     } finally {
-      dzTitle.textContent = "Add PDF sources";
+      dzTitle.textContent = "Add study material";
     }
   }
 
@@ -1063,26 +1067,35 @@
     textModalBody.classList.toggle("hidden", isPdf);
   }
 
+  function replaceViewerFileUrl(url) {
+    if (viewerObjectUrl) URL.revokeObjectURL(viewerObjectUrl);
+    viewerObjectUrl = url;
+    viewerPdfFrame.src = url || "about:blank";
+  }
+
   async function openSourceText(sourceId) {
-    const resp = await fetch(`/api/spaces/${activeSpace.id}/sources/${sourceId}/text`);
-    if (!resp.ok) return;
-    const data = await resp.json();
-    textModalTitle.textContent = data.filename;
-    textModalBody.textContent = data.text;
-    if (data.has_pdf && data.pdf_url) {
-      const authedPdf = withTok(data.pdf_url);
-      viewerPdfFrame.src = authedPdf;
-      viewerOpenNewTab.href = authedPdf;
-      viewerOpenNewTab.classList.remove("hidden");
-      viewerPdfTab.classList.remove("hidden");
-      setViewerMode("pdf");
-    } else {
-      viewerPdfFrame.src = "about:blank";
-      viewerOpenNewTab.classList.add("hidden");
-      viewerPdfTab.classList.add("hidden");
-      setViewerMode("text");
+    try {
+      const resp = await fetch(`/api/spaces/${activeSpace.id}/sources/${sourceId}/text`);
+      if (!resp.ok) throw new Error("Could not open this study document.");
+      const data = await resp.json();
+      textModalTitle.textContent = data.filename;
+      textModalBody.textContent = data.text;
+      if (data.has_pdf && data.pdf_url) {
+        replaceViewerFileUrl(await window.bodhiFetchFile(data.pdf_url));
+        viewerOpenNewTab.href = viewerObjectUrl;
+        viewerOpenNewTab.classList.remove("hidden");
+        viewerPdfTab.classList.remove("hidden");
+        setViewerMode("pdf");
+      } else {
+        replaceViewerFileUrl(null);
+        viewerOpenNewTab.classList.add("hidden");
+        viewerPdfTab.classList.add("hidden");
+        setViewerMode("text");
+      }
+      textModal.classList.remove("hidden");
+    } catch (err) {
+      toast(err.message || "Could not open this study document.");
     }
-    textModal.classList.remove("hidden");
   }
 
   // ---- Artifacts Cache ----
@@ -1128,7 +1141,7 @@
     if (!history.length) {
       chatMessages.innerHTML = `
         <div class="chat-empty">
-          <p>Ask Bodhi anything across the checked PDFs in this Space.</p>
+          <p>Ask Bodhi anything across the selected study material in this Space.</p>
           <div class="prompt-chips">
             <button class="p-chip" data-q="What are the 3 most important ideas across these sources?">Key ideas</button>
             <button class="p-chip" data-q="Explain this simply as if I am a beginner, with clear formulas if relevant.">Explain simply</button>
@@ -1226,18 +1239,21 @@
     return wrap;
   }
 
-  function openExportPreview(item) {
-    textModalTitle.textContent = item.title || "Preview";
-    const authedPreview = withTok(item.preview_url);
-    viewerPdfFrame.src = authedPreview;
-    viewerOpenNewTab.href = authedPreview;
-    viewerOpenNewTab.classList.remove("hidden");
-    viewerPdfTab.classList.add("hidden");
-    viewerTextTab.classList.add("hidden");
-    viewerPdfFrame.classList.remove("hidden");
-    textModalBody.classList.add("hidden");
-    textModal.classList.remove("hidden");
+  async function openExportPreview(item) {
+    try {
+      replaceViewerFileUrl(await window.bodhiFetchFile(item.preview_url));
+      textModalTitle.textContent = item.title || "Preview";
+      viewerOpenNewTab.classList.add("hidden");
+      viewerPdfTab.classList.add("hidden");
+      viewerTextTab.classList.add("hidden");
+      viewerPdfFrame.classList.remove("hidden");
+      textModalBody.classList.add("hidden");
+      textModal.classList.remove("hidden");
+    } catch (err) {
+      toast(err.message || "Could not open this preview.");
+    }
   }
+  window.bodhiOpenExportPreview = openExportPreview;
 
   function createMessageNode(role, text, sources = [], animate = false, attachment = null, quiz = null) {
     const row = document.createElement("div");
@@ -1276,9 +1292,13 @@
         </div>
         <div class="exp-actions">
           ${canPrev ? `<button class="btn-amber" style="padding:6px 12px;font-size:12px;" data-prev="1">Preview</button>` : ""}
-          <a class="ghost-btn" href="${escapeHtml(attachment.download_url)}" download="${escapeHtml(attachment.stored_name)}">Download</a>
+          <button class="ghost-btn" type="button" data-file-download="1">Download</button>
         </div>`;
       card.querySelector("[data-prev]")?.addEventListener("click", () => openExportPreview(attachment));
+      card.querySelector("[data-file-download]")?.addEventListener("click", () => {
+        window.bodhiDownloadFile(attachment.download_url, attachment.stored_name)
+          .catch((err) => toast(err.message || "Download failed."));
+      });
       bubble.appendChild(card);
     }
 
@@ -1368,7 +1388,7 @@
   async function sendChat() {
     if (!activeSpace) return;
     const ids = selectedSourceIds();
-    if (!ids.length) { toast("Upload & select at least one PDF source first."); return; }
+    if (!ids.length) { toast("Upload and select study material first."); return; }
     const q = chatInput.value.trim();
     if (!q) return;
     chatInput.value = "";
@@ -1497,7 +1517,7 @@
   async function generateSummary() {
     if (!activeSpace) return;
     const ids = selectedSourceIds();
-    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    if (!ids.length) { toast("Select at least one study source first."); return; }
     genSummaryBtn.disabled = true;
     summaryBody.innerHTML = `<div class="panel-placeholder">Writing your summary…</div>`;
     try {
@@ -1522,11 +1542,16 @@
 
   // ---- NotebookLM-Style Audio Studio + Live Visualizer ----
   function stopAudioPlayer() {
+    audioLoadSequence += 1;
     if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = null; }
     if (audioEl) {
       audioEl.pause();
       audioEl.src = "";
       audioEl = null;
+    }
+    if (audioObjectUrl) {
+      URL.revokeObjectURL(audioObjectUrl);
+      audioObjectUrl = null;
     }
     audioSourceNode = null;
   }
@@ -1611,7 +1636,7 @@
     vizRaf = requestAnimationFrame(draw);
   }
 
-  function renderAudioStudio() {
+  async function renderAudioStudio() {
     const audios = (activeSpace?.artifacts?.audios) || [];
     if (!audios.length) {
       stopAudioPlayer();
@@ -1680,7 +1705,7 @@
           <div class="transport-right">
             <button class="speed-btn" id="speedBtn">${playbackSpeed}×</button>
             <button class="skip-btn" id="toggleTranscriptBtn">${showTranscript ? "Hide transcript" : "Transcript"}</button>
-            <a class="skip-btn" href="${escapeHtml(ep.url)}" download>Download</a>
+            <button class="skip-btn" type="button" id="audioDownloadBtn">Download</button>
           </div>
         </div>
 
@@ -1689,11 +1714,26 @@
         </div>
       </div>`;
 
-    // Wire audio element & visualizer
     stopAudioPlayer();
-    audioEl = new Audio(withTok(ep.url));
+    const loadSequence = audioLoadSequence;
+    try {
+      const objectUrl = await window.bodhiFetchFile(ep.url);
+      if (loadSequence !== audioLoadSequence) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      audioObjectUrl = objectUrl;
+    } catch (err) {
+      toast(err.message || "Could not load this audio episode.");
+      return;
+    }
+    audioEl = new Audio(audioObjectUrl);
     audioEl.crossOrigin = "anonymous";
     audioEl.playbackRate = playbackSpeed;
+    $("audioDownloadBtn")?.addEventListener("click", () => {
+      window.bodhiDownloadFile(ep.url, ep.filename || `${ep.title || "bodhi-audio"}.wav`)
+        .catch((err) => toast(err.message || "Download failed."));
+    });
 
     const canvas = $("audioVizCanvas");
     connectAudioVisualizer(audioEl, canvas);
@@ -1807,7 +1847,7 @@
   async function generateAudio() {
     if (!activeSpace) return;
     const ids = selectedSourceIds();
-    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    if (!ids.length) { toast("Select at least one study source first."); return; }
     genAudioBtn.disabled = true;
     genAudioBtn.textContent = "Generating…";
 
@@ -1940,7 +1980,7 @@
   async function generateFlashcards() {
     if (!activeSpace) return;
     const ids = selectedSourceIds();
-    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    if (!ids.length) { toast("Select at least one study source first."); return; }
     genFlashBtn.disabled = true;
     flashBody.innerHTML = `<div class="panel-placeholder">Creating flashcards…</div>`;
     try {
@@ -2005,7 +2045,7 @@
   async function generateInfographic() {
     if (!activeSpace) return;
     const ids = selectedSourceIds();
-    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    if (!ids.length) { toast("Select at least one study source first."); return; }
     genInfoBtn.disabled = true;
     infoBody.innerHTML = `<div class="panel-placeholder">Extracting visual insights across selected sources…</div>`;
     try {
@@ -2076,7 +2116,7 @@
   async function generateQuiz() {
     if (!activeSpace) return;
     const ids = selectedSourceIds();
-    if (!ids.length) { toast("Select at least one PDF source first."); return; }
+    if (!ids.length) { toast("Select at least one study source first."); return; }
     genQuizBtn.disabled = true;
     quizBody.innerHTML = `<div class="panel-placeholder">Creating your quiz…</div>`;
     try {
@@ -2129,10 +2169,14 @@
         </div>
         <div class="exp-actions">
           ${canPreview ? `<button class="ghost-btn" data-preview="1">Preview</button>` : ""}
-          <a class="ghost-btn" href="${escapeHtml(withTok(item.download_url))}" download="${escapeHtml(item.stored_name)}">Download</a>
+          <button class="ghost-btn" type="button" data-download="1">Download</button>
           <button class="ep-del" data-del="1" title="Delete file">×</button>
         </div>`;
       row.querySelector("[data-preview]")?.addEventListener("click", () => openExportPreview(item));
+      row.querySelector("[data-download]")?.addEventListener("click", () => {
+        window.bodhiDownloadFile(item.download_url, item.stored_name)
+          .catch((err) => toast(err.message || "Download failed."));
+      });
       row.querySelector("[data-del]").addEventListener("click", async () => {
         await fetch(`/api/spaces/${activeSpace.id}/exports/${item.id}`, { method: "DELETE" });
         activeSpace.artifacts.exports = (activeSpace.artifacts.exports || []).filter((e) => e.id !== item.id);
@@ -2150,7 +2194,7 @@
     const fromVal = exportFromSelect.value;
     const ids = selectedSourceIds();
     if (fromVal === "custom" && !ids.length) {
-      toast("Select at least one PDF source first.");
+      toast("Select at least one study source first.");
       return;
     }
     genExportBtn.disabled = true;
@@ -2281,7 +2325,7 @@
   async function openVoiceMode() {
     if (!activeSpace) return;
     const ids = selectedSourceIds();
-    if (!ids.length) { toast("Upload & select at least one PDF source first."); return; }
+    if (!ids.length) { toast("Upload and select study material first."); return; }
 
     stopAudioPlayer();
     voiceActive = true;
