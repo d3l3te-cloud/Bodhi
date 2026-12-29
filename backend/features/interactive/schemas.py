@@ -39,6 +39,10 @@ OpAction = Literal[
 VisualMode = Literal["animate", "hold", "recap"]
 SceneAction = Literal["fresh", "extend", "hold"]
 Complexity = Literal["none", "low", "medium", "high"]
+TutorLanguage = Literal[
+    "auto", "en-IN", "hi-IN", "bn-IN", "ta-IN", "te-IN",
+    "mr-IN", "gu-IN", "kn-IN", "ml-IN", "pa-IN", "od-IN",
+]
 
 
 class VisualOp(BaseModel):
@@ -155,42 +159,42 @@ class TutorLesson(BaseModel):
 
 
 class TeachReq(BaseModel):
-    session_id: str = Field(min_length=1, max_length=64)
-    topic: str = Field(min_length=1, max_length=400)
-    language: str = "auto"
+    session_id: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    topic: str = Field(min_length=2, max_length=500)
+    language: TutorLanguage = "auto"
     is_followup: bool = False
 
 
 class AnimateBeatReq(BaseModel):
-    session_id: str = Field(min_length=1, max_length=64)
-    topic: str = Field(min_length=1, max_length=400)
+    session_id: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    topic: str = Field(min_length=2, max_length=500)
     beat_id: str = Field(min_length=1, max_length=32)
     narration: str = Field(min_length=1, max_length=1200)
-    caption: str = ""
-    visual_brief: str = ""
-    fact_sheet: str = ""
+    caption: str = Field(default="", max_length=300)
+    visual_brief: str = Field(default="", max_length=500)
+    fact_sheet: str = Field(default="", max_length=1500)
     scene_action: SceneAction = "extend"
     complexity: Complexity = "medium"
     visual_mode: VisualMode = "animate"
-    language: str = "en-IN"
-    previous_ops: list[dict[str, Any]] = Field(default_factory=list)
+    language: TutorLanguage = "en-IN"
+    previous_ops: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
 
 
 class SpeakReq(BaseModel):
-    text: str = Field(min_length=1, max_length=1200)
-    language: str = "en-IN"
+    text: str = Field(min_length=2, max_length=500)
+    language: TutorLanguage = "en-IN"
     speaker: str = "auto"
 
 
 class QuizReq(BaseModel):
-    session_id: str = Field(min_length=1, max_length=64)
-    language: str = "auto"
+    session_id: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    language: TutorLanguage = "auto"
     num_questions: int = Field(default=4, ge=3, le=8)
     timed: bool = True
     seconds_per_q: int = Field(default=20, ge=10, le=60)
 
 
 class NotesReq(BaseModel):
-    session_id: str = Field(min_length=1, max_length=64)
-    language: str = "auto"
+    session_id: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    language: TutorLanguage = "auto"
     force_regenerate: bool = False

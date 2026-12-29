@@ -17,6 +17,9 @@ for _d in (DATA_DIR, SOURCES_DIR, AUDIO_DIR):
 
 load_dotenv(BASE_DIR / ".env")
 
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+IS_PRODUCTION = APP_ENV in {"prod", "production"}
+
 LANGUAGES: dict[str, dict[str, str]] = {
     "en-IN": {"name": "English", "native": "English", "mayura": "1"},
     "hi-IN": {"name": "Hindi", "native": "हिन्दी", "mayura": "1"},

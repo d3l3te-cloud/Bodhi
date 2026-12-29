@@ -14,31 +14,28 @@
 
   window.bodhiOpenKaushalStack = openKaushalStack;
 
-  // Automatically attach Bearer token to ALL same-origin /api/* calls (app.js, exam_mode.js, tutor.js)
-  // so every Parikshan Space, file, chat, and Tutor session stays strictly isolated per Google user!
+  // Attach credentials to API fetches without exposing tokens in URLs.
   const _origFetch = window.fetch.bind(window);
-  window.fetch = (input, init = {}) => {
-    try {
-      const urlStr = typeof input === "string" ? input : (input && input.url) || "";
-      const isLocalApi =
-        urlStr.startsWith("/api/") ||
-        urlStr.startsWith(`${window.location.origin}/api/`);
-      if (isLocalApi && authToken) {
-        const headers = new Headers(init.headers || (typeof input !== "string" && input?.headers) || undefined);
-        if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${authToken}`);
-        return _origFetch(input, { ...init, headers });
+  window.fetch = async (input, init = {}) => {
+    const requestUrl = typeof input === "string" || input instanceof URL ? String(input) : input.url;
+    const url = new URL(requestUrl, window.location.href);
+    if (url.origin === window.location.origin && url.pathname.startsWith("/api/") && authToken) {
+      const sourceHeaders = init.headers || (input instanceof Request ? input.headers : undefined);
+      const headers = new Headers(sourceHeaders);
+      if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${authToken}`);
+      const response = await _origFetch(input, { ...init, headers });
+      const warning = response.headers.get("X-Bodhi-Safety-Warning");
+      if (warning) {
+        window.dispatchEvent(new CustomEvent("bodhi:safety-warning", {
+          detail: decodeURIComponent(warning),
+        }));
       }
-    } catch (_) {}
+      return response;
+    }
     return _origFetch(input, init);
   };
 
   window.bodhiAuthToken = () => authToken || "";
-  window.bodhiWithToken = (url) => {
-    if (!url || !authToken || typeof url !== "string") return url;
-    if (!url.startsWith("/api/")) return url;
-    const sep = url.includes("?") ? "&" : "?";
-    return `${url}${sep}token=${encodeURIComponent(authToken)}`;
-  };
 
   function showToast(msg) {
     const el = $("toast");
@@ -48,12 +45,12 @@
     clearTimeout(window.__bodhiToastTimer);
     window.__bodhiToastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
   }
+  window.addEventListener("bodhi:safety-warning", (event) => {
+    showToast(event.detail || "Please follow the safety guidance carefully.");
+  });
 
   function renderMd(raw) {
-    if (window.marked && typeof window.marked.parse === "function") {
-      return window.marked.parse(String(raw || ""), { gfm: true, breaks: true });
-    }
-    return esc(raw).replace(/\n/g, "<br>");
+    return window.bodhiRenderMarkdown(raw);
   }
 
   function loaderHtml(title = "Loading…", sub = "Preparing your content") {
@@ -86,13 +83,20 @@
     try {
       const status = await (await fetch("/api/auth/status")).json();
       if (!status.enabled || !status.supabase?.configured || !window.supabase) {
-        gateOverlay?.classList.add("hidden");
-        msgEl.innerHTML =
-          "Currently running in <strong>Guest Mode</strong>. Add <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code> &amp; <code>SUPABASE_SERVICE_ROLE_KEY</code> to <code>.env</code> and enable Google Auth in Supabase.";
-        signInBtn.disabled = true;
-        signInBtn.textContent = "Google OAuth (Add Supabase keys)";
-        loadKaushalLibrary();
-        loadGrihaLibrary();
+        if (status.guest_allowed) {
+          gateOverlay?.classList.add("hidden");
+          msgEl.innerHTML =
+            "Currently running in <strong>Guest Mode</strong>. Add <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code> &amp; <code>SUPABASE_SERVICE_ROLE_KEY</code> to <code>.env</code> and enable Google Auth in Supabase.";
+          signInBtn.disabled = true;
+          signInBtn.textContent = "Google OAuth (Add Supabase keys)";
+          loadKaushalLibrary();
+          loadGrihaLibrary();
+        } else {
+          gateOverlay?.classList.remove("hidden");
+          if (gateNote) gateNote.textContent = "Authentication is not configured. Contact the Bodhi administrator.";
+          signInBtn.disabled = true;
+          signInBtn.textContent = "Google sign-in unavailable";
+        }
         return;
       }
 
@@ -917,16 +921,35 @@
         }),
       });
       const res = await resp.json();
-      if (!resp.ok) throw new Error(res.detail || "Could not check task");
+      if (!resp.ok) {
+        const detail = res.detail;
+        const message = typeof detail === "string"
+          ? detail
+          : Array.isArray(detail)
+            ? detail.map((item) => item?.msg).filter(Boolean).join(" ")
+            : "Could not check task. Please try again.";
+        throw new Error(message);
+      }
       if (res.refused) {
         renderGrihaRefusal(res.safety);
       } else if (res.guide) {
         showToast("Guide ready!");
         renderGrihaGuide(res.guide);
         loadGrihaLibrary();
+      } else {
+        throw new Error("The guide service returned no guide. Please try again.");
       }
     } catch (err) {
-      showToast(err.message);
+      const message = err?.message || "Could not prepare this guide. Please try again.";
+      if (box) {
+        box.innerHTML = `
+          <div class="safety-stop-card" role="alert">
+            <div class="safety-stop-head">Could not prepare this guide</div>
+            <p>${esc(message)}</p>
+            <p>Edit the task or details, then try again.</p>
+          </div>`;
+      }
+      showToast(message);
     } finally {
       btn.disabled = false;
       btn.textContent = "Check & Get Guide →";

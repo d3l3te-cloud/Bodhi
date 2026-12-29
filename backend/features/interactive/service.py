@@ -96,6 +96,23 @@ def load_session(session_id: str) -> dict[str, Any]:
     }
 
 
+def session_exists(session_id: str) -> bool:
+    safe_id = _safe_id(session_id)
+    return (TUTOR_DIR / safe_id / "session.json").is_file()
+
+
+def create_session(session_id: str, owner_id: Optional[str]) -> dict[str, Any]:
+    session = load_session(session_id)
+    session["owner_id"] = owner_id or "guest"
+    path = _session_path(session_id)
+    try:
+        with path.open("x", encoding="utf-8") as output:
+            json.dump(session, output, ensure_ascii=False, indent=2)
+    except FileExistsError:
+        return load_session(session_id)
+    return session
+
+
 def save_session(session: dict[str, Any]) -> None:
     session["updated_at"] = int(time.time())
     _session_path(session["id"]).write_text(
@@ -1038,7 +1055,7 @@ async def animate_beat(
         script = await _verify_widget_script(script, topic, source_text, solver_facts)
         verified = True
     except Exception as exc:
-        verification_issues = [str(exc)]
+        verification_issues = ["Verification failed; a safe fallback was used."]
         logger.warning("Widget verifier %s rejected draft (%s); using safe topic fallback.", beat_id, exc)
         script = _validate_widget_script(
             _generic_widget_script(topic).model_dump(),
@@ -1466,7 +1483,7 @@ async def generate_lazy_notes(
         "pdf_size": len(pdf_bytes),
         "html_size": len(html_bytes),
         "pdf_url": f"/api/interactive/notes/{session['id']}/{pdf_file}",
-        "html_url": f"/api/interactive/notes/{session['id']}/{html_file}?inline=true",
+        "html_url": f"/api/interactive/notes/{session['id']}/{html_file}",
         "html_download_url": f"/api/interactive/notes/{session['id']}/{html_file}",
         "created_at": int(time.time()),
     }
