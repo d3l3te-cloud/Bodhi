@@ -69,6 +69,7 @@ async def security_headers(request: Request, call_next):
                 IS_PRODUCTION
                 and request.url.path.startswith("/api/")
                 and request.url.path not in public_api_paths
+                and not (request.method == "GET" and request.url.path.startswith("/api/chat/share/"))
             ):
                 if not is_supabase_configured():
                     response = JSONResponse(
@@ -153,5 +154,12 @@ app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 
 
 @app.get("/")
+@app.get("/kaushal")
+@app.get("/kaushal/{subpath:path}")
+@app.get("/griha")
+@app.get("/parikshan")
+@app.get("/parikshan/{subpath:path}")
+@app.get("/tutor")
+@app.get("/share/{share_id}")
 async def index():
     return FileResponse(str(FRONTEND_DIR / "index.html"))

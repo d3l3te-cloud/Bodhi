@@ -1,4 +1,4 @@
-"""API routes for Bodhi Tutor (/api/interactive) — per-user isolated with Supabase sync & local fallback."""
+"""API routes for Bodhi Tutor (/api/interactive) — Verified Slide-Deck Teacher with per-user isolation."""
 from __future__ import annotations
 
 import logging
@@ -12,9 +12,9 @@ from backend.core.supabase_client import require_user_id
 from backend.core.supabase_sync import sync_tutor_session_to_supabase
 from backend.features.interactive import service
 from backend.features.interactive.schemas import (
-    AnimateBeatReq,
     NotesReq,
     QuizReq,
+    SlidesExportReq,
     SpeakReq,
     TeachReq,
     TutorLanguage,
@@ -61,9 +61,9 @@ async def _mirror_tutor(session_id: str, uid: Optional[str]) -> None:
 @router.get("/status")
 async def interactive_status():
     return {
-        "feature": "tutor",
+        "feature": "tutor_slides",
         "ready": True,
-        "message": "Bodhi Tutor ready.",
+        "message": "Bodhi Slide Tutor ready.",
     }
 
 
@@ -71,74 +71,18 @@ async def interactive_status():
 async def api_intent(req: IntentReq, authorization: Optional[str] = Header(default=None)):
     uid = await require_user_id(authorization)
     has_hist = False
-    if req.session_id:
-        if service.session_exists(req.session_id):
-            sess = _ensure_tutor_owner(req.session_id, uid)
-            has_hist = bool(sess.get("taught_topics"))
+    if req.session_id and service.session_exists(req.session_id):
+        sess = _ensure_tutor_owner(req.session_id, uid)
+        has_hist = bool(sess.get("slides"))
     intent, timed = detect_tutor_intent(req.text, has_history=has_hist)
     return {"intent": intent, "timed": timed}
 
 
-@router.post("/plan")
-async def api_plan(
-    req: TeachReq,
-    request: Request,
-    authorization: Optional[str] = Header(default=None),
-):
-    """Stage 1: Fast storyboard planner with selective animation & look-ahead pacing."""
-    uid = await require_user_id(authorization)
-    if service.session_exists(req.session_id):
-        _ensure_tutor_owner(req.session_id, uid)
-    topic = await guard_input(request, uid, "tutor", req.topic)
-    limit_paid_request(request, uid)
-    _initialize_tutor_session(req.session_id, uid)
-    try:
-        res = await service.plan_lesson(
-            session_id=req.session_id,
-            topic=topic,
-            language=req.language,
-            is_followup=req.is_followup,
-        )
-        await _mirror_tutor(req.session_id, uid)
-        return res
-    except Exception as exc:
-        raise internal_error(logger, "Tutor lesson planning", exc) from exc
-
-
-@router.post("/animate-beat")
-async def api_animate_beat(
-    req: AnimateBeatReq,
-    request: Request,
-    authorization: Optional[str] = Header(default=None),
-):
-    """Stage 2: Dedicated Animation Architect for one key beat (runs in parallel with previous beat audio)."""
-    uid = await require_user_id(authorization)
-    _ensure_tutor_owner(req.session_id, uid)
-    topic = await guard_input(
-        request,
-        uid,
-        "tutor",
-        req.topic,
-        context=f"{req.narration} {req.caption} {req.visual_brief} {req.fact_sheet}",
-    )
-    limit_paid_request(request, uid)
-    try:
-        return await service.animate_beat(
-            session_id=req.session_id,
-            topic=topic,
-            beat_id=req.beat_id,
-            narration=req.narration,
-            caption=req.caption,
-            visual_brief=req.visual_brief,
-            fact_sheet=req.fact_sheet,
-            scene_action=req.scene_action,
-            complexity=req.complexity,
-            visual_mode=req.visual_mode,
-            language=req.language,
-            previous_ops=req.previous_ops,
-        )
-    except Exception as exc:
-        raise internal_error(logger, "Tutor animation generation", exc) from exc
+@router.get("/progress/{session_id}")
+async def api_progress(session_id: str, authorization: Optional[str] = Header(default=None)):
+    """Lightweight live progress polling for Research → Summarize → Slides → Diagrams."""
+    await require_user_id(authorization)
+    return service.get_progress(session_id)
 
 
 @router.post("/teach")
@@ -147,6 +91,7 @@ async def api_teach(
     request: Request,
     authorization: Optional[str] = Header(default=None),
 ):
+    """Generate a verified 5–6 slide deck with Wikipedia grounding, real images & pure voiceover."""
     uid = await require_user_id(authorization)
     if service.session_exists(req.session_id):
         _ensure_tutor_owner(req.session_id, uid)
@@ -163,7 +108,7 @@ async def api_teach(
         await _mirror_tutor(req.session_id, uid)
         return res
     except Exception as exc:
-        raise internal_error(logger, "Tutor teaching", exc) from exc
+        raise internal_error(logger, "Tutor slide generation", exc) from exc
 
 
 @router.post("/voice-command")
@@ -205,10 +150,18 @@ async def api_speak(
     authorization: Optional[str] = Header(default=None),
 ):
     uid = await require_user_id(authorization)
+    if req.session_id and service.session_exists(req.session_id):
+        _ensure_tutor_owner(req.session_id, uid)
     text = await guard_input(request, uid, "tutor", req.text)
     limit_paid_request(request, uid)
     try:
-        return await service.speak_beat(text=text, language=req.language, speaker=req.speaker)
+        return await service.speak_beat(
+            text=text,
+            language=req.language,
+            speaker=req.speaker,
+            session_id=req.session_id,
+            slide_id=req.slide_id,
+        )
     except Exception as exc:
         raise internal_error(logger, "Tutor speech synthesis", exc) from exc
 
@@ -233,7 +186,7 @@ async def api_quiz(
         await _mirror_tutor(req.session_id, uid)
         return res
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Invalid quiz request.") from exc
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise internal_error(logger, "Tutor quiz generation", exc) from exc
 
@@ -256,7 +209,7 @@ async def api_notes(
         await _mirror_tutor(req.session_id, uid)
         return res
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Invalid notes request.") from exc
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise internal_error(logger, "Tutor notes generation", exc) from exc
 
@@ -272,6 +225,42 @@ async def api_download_notes(
     path = service.get_notes_file_path(session_id, filename)
     if not path:
         raise HTTPException(status_code=404, detail="Notes file not found.")
+    mime = "text/html; charset=utf-8" if path.suffix.lower() == ".html" else "application/pdf"
+    return FileResponse(
+        str(path),
+        media_type=mime,
+        headers={"Content-Disposition": f'attachment; filename="{path.name}"'},
+    )
+
+
+@router.post("/slides/export")
+async def api_export_slides(
+    req: SlidesExportReq,
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+):
+    uid = await require_user_id(authorization)
+    _ensure_tutor_owner(req.session_id, uid)
+    limit_paid_request(request, uid)
+    try:
+        return await service.generate_slides_export(session_id=req.session_id, fmt=req.format)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise internal_error(logger, "Tutor slides export", exc) from exc
+
+
+@router.get("/slides/{session_id}/{filename}")
+async def api_download_slides(
+    session_id: str,
+    filename: str,
+    authorization: Optional[str] = Header(default=None),
+):
+    uid = await require_user_id(authorization)
+    _ensure_tutor_owner(session_id, uid)
+    path = service.get_session_file_path(session_id, filename)
+    if not path:
+        raise HTTPException(status_code=404, detail="Slides file not found.")
     mime = "text/html; charset=utf-8" if path.suffix.lower() == ".html" else "application/pdf"
     return FileResponse(
         str(path),

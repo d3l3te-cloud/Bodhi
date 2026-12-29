@@ -159,12 +159,15 @@ async def fetch_remote_file_bytes(space_id: str, user_id: Optional[str], kind: s
 async def sync_tutor_session_to_supabase(session: dict[str, Any], user_id: Optional[str]) -> bool:
     if not user_id or not is_supabase_admin_configured():
         return False
+    sid = session.get("id") or session.get("session_id")
+    if not sid:
+        return False
     res = await db_upsert(
         "tutor_sessions",
         {
-            "id": session["id"],
+            "id": sid,
             "user_id": user_id,
-            "title": session.get("title", "New Tutor Session"),
+            "title": session.get("title") or session.get("topic") or "New Tutor Session",
             "language": session.get("language", "en-IN"),
             "session_json": session,
             "updated_at": _now_iso(),
