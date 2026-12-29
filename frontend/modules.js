@@ -36,6 +36,8 @@
   };
 
   window.bodhiAuthToken = () => authToken || "";
+  let _resolveAuthReady = () => {};
+  window.bodhiAuthReady = new Promise((res) => { _resolveAuthReady = res; });
 
   function showToast(msg) {
     const el = $("toast");
@@ -83,7 +85,7 @@
     try {
       const status = await (await fetch("/api/auth/status")).json();
       if (!status.enabled || !status.supabase?.configured || !window.supabase) {
-        if (status.guest_allowed) {
+        if (status.guest_allowed || window.location.pathname.startsWith("/share/")) {
           gateOverlay?.classList.add("hidden");
           msgEl.innerHTML =
             "Currently running in <strong>Guest Mode</strong>. Add <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code> &amp; <code>SUPABASE_SERVICE_ROLE_KEY</code> to <code>.env</code> and enable Google Auth in Supabase.";
@@ -97,12 +99,18 @@
           signInBtn.disabled = true;
           signInBtn.textContent = "Google sign-in unavailable";
         }
+        _resolveAuthReady();
         return;
       }
 
       supabaseClient = window.supabase.createClient(status.supabase.url, status.supabase.anon_key);
 
       const triggerGoogleLogin = async () => {
+        try {
+          if (window.location.pathname !== "/" && !window.location.pathname.startsWith("/share/")) {
+            sessionStorage.setItem("bodhi_post_auth_path", window.location.pathname + window.location.search);
+          }
+        } catch (_) {}
         const { error } = await supabaseClient.auth.signInWithOAuth({
           provider: "google",
           options: { redirectTo: window.location.origin },
@@ -114,6 +122,7 @@
       };
 
       const applySession = async (session) => {
+        const modalEmailWrap = $("modalEmailWrap");
         if (session?.access_token) {
           authToken = session.access_token;
           const u = session.user || {};
@@ -129,30 +138,128 @@
           if ($("homeGreetingName")) $("homeGreetingName").textContent = currentUser.name.split(" ")[0];
           msgEl.innerHTML = `Signed in as <strong>${esc(currentUser.name)}</strong> (${esc(currentUser.email)}). Progress &amp; certificates sync to Supabase.`;
           signInBtn.classList.add("hidden");
+          modalEmailWrap?.classList.add("hidden");
           signOutBtn?.classList.remove("hidden");
-          // Unlock mandatory auth gate!
           gateOverlay?.classList.add("hidden");
           await fetch("/api/auth/sync-profile", { method: "POST", headers: authHeaders() }).catch(() => {});
           loadKaushalLibrary();
           loadGrihaLibrary();
+          try {
+            const savedPath = sessionStorage.getItem("bodhi_post_auth_path");
+            if (savedPath && window.location.pathname === "/") {
+              sessionStorage.removeItem("bodhi_post_auth_path");
+              window.history.replaceState({}, "", savedPath);
+            }
+          } catch (_) {}
         } else {
           authToken = "";
           currentUser = { id: "guest", name: "Guest Learner", email: "", avatar_url: "" };
           authBtn.querySelector(".avatar-dot").textContent = "G";
           authBtn.querySelector("span:last-child").textContent = "Sign in";
           if ($("homeGreetingName")) $("homeGreetingName").textContent = "Learner";
-          msgEl.textContent = "Google sign-in is required to access Bodhi and save your progress.";
+          msgEl.textContent = "Sign in with email & password or Google to access Bodhi and save your progress.";
           signInBtn.classList.remove("hidden");
           signInBtn.disabled = false;
           signInBtn.textContent = "Continue with Google";
+          modalEmailWrap?.classList.remove("hidden");
           signOutBtn?.classList.add("hidden");
-          // Enforce mandatory Google Sign-In gate!
-          gateOverlay?.classList.remove("hidden");
+          if (window.location.pathname.startsWith("/share/")) {
+            gateOverlay?.classList.add("hidden");
+          } else {
+            gateOverlay?.classList.remove("hidden");
+          }
         }
       };
 
+      const wireEmailAuth = (prefix) => {
+        let mode = "signin";
+        const tabIn = $(`${prefix}TabSignIn`);
+        const tabUp = $(`${prefix}TabSignUp`);
+        const form = $(`${prefix}EmailForm`);
+        const nameEl = $(`${prefix}NameInput`);
+        const emailEl = $(`${prefix}EmailInput`);
+        const passEl = $(`${prefix}PasswordInput`);
+        const submitBtn = $(`${prefix}EmailSubmitBtn`);
+        const fbEl = $(`${prefix}Feedback`);
+        if (!form || !emailEl || !passEl || !submitBtn) return;
+
+        const showFb = (msg, isOk = false) => {
+          if (!fbEl) return;
+          fbEl.textContent = msg;
+          fbEl.classList.remove("hidden", "ok", "err");
+          fbEl.classList.add(isOk ? "ok" : "err");
+        };
+        const setMode = (next) => {
+          mode = next;
+          tabIn?.classList.toggle("active", mode === "signin");
+          tabUp?.classList.toggle("active", mode === "signup");
+          nameEl?.classList.toggle("hidden", mode !== "signup");
+          submitBtn.textContent = mode === "signup" ? "Create Account" : "Sign in with Email";
+          passEl.setAttribute("autocomplete", mode === "signup" ? "new-password" : "current-password");
+          fbEl?.classList.add("hidden");
+        };
+        tabIn?.addEventListener("click", () => setMode("signin"));
+        tabUp?.addEventListener("click", () => setMode("signup"));
+
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          fbEl?.classList.add("hidden");
+          const email = emailEl.value.trim();
+          const password = passEl.value;
+          const fullName = (nameEl?.value || "").trim();
+          if (!email || !email.includes("@")) { showFb("Please enter a valid email address."); return; }
+          if (!password || password.length < 6) { showFb("Password must be at least 6 characters."); return; }
+
+          const orig = submitBtn.textContent;
+          submitBtn.disabled = true;
+          submitBtn.textContent = mode === "signup" ? "Creating account…" : "Signing in…";
+          try {
+            if (mode === "signup") {
+              const { data, error } = await supabaseClient.auth.signUp({
+                email,
+                password,
+                options: {
+                  data: fullName ? { full_name: fullName } : {},
+                  emailRedirectTo: window.location.origin,
+                },
+              });
+              if (error) throw error;
+              if (data?.session) {
+                $("authModal")?.classList.add("hidden");
+                showToast("Account created & signed in!");
+              } else {
+                showFb("Account created! Check your email to confirm, then sign in.", true);
+              }
+            } else {
+              const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+              if (error) throw error;
+              $("authModal")?.classList.add("hidden");
+              showToast("Signed in!");
+            }
+          } catch (err) {
+            showFb(err?.message || "Authentication failed. Please try again.");
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = orig;
+          }
+        });
+      };
+
+      wireEmailAuth("gate");
+      wireEmailAuth("modal");
+      document.querySelectorAll("[data-toggle-pass]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = $(btn.dataset.togglePass);
+          if (!inp) return;
+          const showing = inp.type === "text";
+          inp.type = showing ? "password" : "text";
+          btn.textContent = showing ? "Show" : "Hide";
+        });
+      });
+
       const { data } = await supabaseClient.auth.getSession();
       await applySession(data?.session || null);
+      _resolveAuthReady();
       supabaseClient.auth.onAuthStateChange((_ev, session) => applySession(session));
 
       signInBtn.addEventListener("click", triggerGoogleLogin);
@@ -163,7 +270,9 @@
         $("authModal")?.classList.add("hidden");
         showToast("Signed out");
       });
-    } catch (_) {}
+    } catch (_) {
+      _resolveAuthReady();
+    }
   }
 
   // =========================================================================
@@ -301,8 +410,9 @@
             if (saved && Array.isArray(saved.passed_modules)) doneCount = saved.passed_modules.length;
           } catch (_) {}
           const pct = Math.min(100, Math.round((doneCount / Math.max(1, total)) * 100));
+          const href = `/kaushal/${encodeURIComponent(s.slug)}`;
           return `
-        <button class="cached-card k-stack-card" data-slug="${esc(s.slug)}">
+        <a href="${href}" class="cached-card k-stack-card" data-slug="${esc(s.slug)}">
           <div class="cached-card-top">
             <span class="tag-pill indigo">${esc(s.level)}</span>
             <span class="muted-xs">${total} modules · ~${mins} min</span>
@@ -316,11 +426,15 @@
               <span class="k-card-cta">${doneCount > 0 ? "Continue →" : "Start →"}</span>
             </div>
           </div>
-        </button>`;
+        </a>`;
         })
         .join("");
-      grid.querySelectorAll(".cached-card").forEach((btn) => {
-        btn.addEventListener("click", () => openKaushalStack(btn.dataset.slug));
+      grid.querySelectorAll(".cached-card").forEach((link) => {
+        link.addEventListener("click", (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
+          e.preventDefault();
+          openKaushalStack(link.dataset.slug);
+        });
       });
     } catch (_) {}
   }
@@ -364,7 +478,14 @@
       kStack = data.stack;
       kProgress = data.progress || { passed_modules: [], quiz_scores: {}, quiz_answers: {}, final_test_score: null };
       kActiveIdx = 0;
-      showToast(kStack.cached ? "Course ready!" : "Course created!");
+      if (kStack.reused_similar) {
+        showToast(`Opened existing similar course: "${kStack.title}"`);
+      } else {
+        showToast(kStack.cached ? "Course ready!" : "Course created!");
+      }
+      if (kStack.slug && window.history?.pushState) {
+        window.history.pushState({ view: "kaushal", slug: kStack.slug }, "", `/kaushal/${encodeURIComponent(kStack.slug)}`);
+      }
       renderKaushalCourse();
       rememberKaushalActivity();
       loadKaushalLibrary();
@@ -378,7 +499,7 @@
     }
   }
 
-  async function openKaushalStack(slug, targetModule = 0) {
+  async function openKaushalStack(slug, targetModule = 0, opts = {}) {
     try {
       if (slug) localStorage.setItem("bodhi_last_kaushal_slug", slug);
       const resp = await fetch(`/api/kaushal/stacks/${encodeURIComponent(slug)}`, { headers: authHeaders() });
@@ -394,12 +515,34 @@
         ...(data.progress || {}),
       };
       kActiveIdx = targetModule === "final" ? "final" : Number(targetModule || 0);
+      if (!opts.skipUrl && slug && window.history?.pushState) {
+        const targetPath = `/kaushal/${encodeURIComponent(slug)}`;
+        if (window.location.pathname !== targetPath) {
+          window.history.pushState({ view: "kaushal", slug }, "", targetPath);
+        }
+      }
       renderKaushalCourse();
       rememberKaushalActivity();
     } catch (err) {
       showToast(err.message);
+      if (!opts.skipUrl && window.location.pathname.startsWith("/kaushal/")) {
+        window.history.replaceState({ view: "kaushal" }, "", "/kaushal");
+      }
     }
   }
+
+  function closeKaushalCourse(opts = {}) {
+    $("kaushalCourseView")?.classList.add("hidden");
+    $("view-kaushal")?.classList.remove("in-course");
+    $("kaushalPicker")?.classList.remove("hidden");
+    $("kaushalLibraryWrap")?.classList.remove("hidden");
+    if (!opts.skipUrl && window.location.pathname !== "/kaushal" && window.history?.pushState) {
+      window.history.pushState({ view: "kaushal" }, "", "/kaushal");
+    }
+  }
+
+  window.bodhiOpenKaushalStack = openKaushalStack;
+  window.bodhiCloseKaushalCourse = closeKaushalCourse;
 
   function buildKaushalRailHtml() {
     const mods = kStack.modules || [];
@@ -447,6 +590,7 @@
     $("kaushalPicker")?.classList.add("hidden");
     $("kaushalLibraryWrap")?.classList.add("hidden");
     $("kaushalCourseView")?.classList.remove("hidden");
+    $("view-kaushal")?.classList.add("in-course");
 
     $("kCourseTitle").textContent = kStack.title;
     $("kCourseDesc").textContent = kStack.description || "";
@@ -519,7 +663,7 @@
       .join("");
   }
 
-  function renderKaushalModule(mod, idx, forceFreshAttempt = false) {
+  function renderKaushalModule(mod, idx, forceFreshAttempt = false, activePane = "theory") {
     const main = $("kModuleContent");
     if (!mod || !main) return;
 
@@ -537,11 +681,11 @@
           const data = await resp.json();
           if (!resp.ok) throw new Error(data.detail || "Could not load module");
           kStack.modules[idx] = data.module;
-          if (kActiveIdx === idx) renderKaushalModule(data.module, idx);
+          if (kActiveIdx === idx) renderKaushalModule(data.module, idx, false, activePane);
         })
         .catch((err) => {
           main.innerHTML = `<div class="safety-stop-card"><div class="safety-stop-head">Could not load module</div><p>${esc(err.message)}</p><button class="btn-amber" id="kRetryModBtn">Retry</button></div>`;
-          $("kRetryModBtn")?.addEventListener("click", () => renderKaushalModule(mod, idx));
+          $("kRetryModBtn")?.addEventListener("click", () => renderKaushalModule(mod, idx, false, activePane));
         });
       return;
     }
@@ -554,37 +698,71 @@
     const passedSet = new Set((kProgress.passed_modules || []).map(Number));
     const canGoNext = passedSet.has(idx);
     const nextIsFinal = idx === mods.length - 1;
+    const bestScore = kProgress.quiz_scores?.[String(idx)];
+    const quizBadge = bestScore != null ? ` (${bestScore}%)` : "";
+    const isQuizPane = activePane === "quiz";
 
     main.innerHTML = `
-      <div class="k-lesson-card">
+      <div class="k-pane-tabs" role="tablist" aria-label="Module sections">
+        <button type="button" role="tab" aria-selected="${!isQuizPane}" class="k-pane-tab ${!isQuizPane ? "active" : ""}" id="kTabTheoryBtn">
+          📖 Theory &amp; Example
+        </button>
+        <button type="button" role="tab" aria-selected="${isQuizPane}" class="k-pane-tab ${isQuizPane ? "active" : ""}" id="kTabQuizBtn">
+          📝 Quiz${esc(quizBadge)}${canGoNext ? " ✓" : ""}
+        </button>
+      </div>
+
+      <div class="k-lesson-card ${isQuizPane ? "hidden" : ""}">
         <span class="tag-pill teal">Module ${idx + 1} of ${mods.length}</span>
         <h2>${esc(mod.title)}</h2>
         ${mod.objective ? `<p class="k-objective"><strong>Objective:</strong> ${esc(mod.objective)}</p>` : ""}
         <div class="k-theory md-content">${renderMd(mod.theory)}</div>
         ${mod.example ? `<div class="k-example"><h4>Example</h4><pre><code>${esc(mod.example)}</code></pre></div>` : ""}
         ${mod.practice_task ? `<div class="k-practice"><h4>Practice Task</h4><p>${esc(mod.practice_task)}</p></div>` : ""}
+        <div class="k-pane-footer">
+          <button type="button" class="btn-amber" id="kGoQuizBtn">Take Module Quiz →</button>
+          ${canGoNext ? `<button type="button" class="ghost-btn" id="kTheoryNextBtn">${nextIsFinal ? "Final Test →" : `Next: Module ${idx + 2} →`}</button>` : ""}
+        </div>
       </div>
-      <div class="k-quiz-card">
+
+      <div class="k-quiz-card ${isQuizPane ? "" : "hidden"}">
         <div class="k-quiz-head">
-          <h3>Module Quiz (Score 70%+ to unlock next module)</h3>
+          <h3>Module ${idx + 1} Quiz (Score 70%+ to unlock next)</h3>
           ${reviewSummary ? `<span class="tag-pill ${reviewSummary.passed ? "emerald" : "rose"}">Last attempt: ${reviewSummary.score}% (${reviewSummary.correct}/${reviewSummary.total})</span>` : ""}
         </div>
         <div id="kQuizQuestions">
           ${buildQuizReviewHtml(quiz, "kq", savedAnswers, hasSavedAttempt)}
         </div>
         <div class="k-quiz-actions">
+          <button type="button" class="ghost-btn" id="kBackTheoryBtn">← Theory</button>
           ${hasSavedAttempt
-            ? `<button class="ghost-btn" id="kReattemptQuizBtn">↻ Reattempt Quiz</button>`
-            : `<button class="btn-amber" id="kSubmitQuizBtn">Submit Quiz</button>`}
+            ? `<button type="button" class="ghost-btn" id="kReattemptQuizBtn">↻ Reattempt Quiz</button>`
+            : `<button type="button" class="btn-amber" id="kSubmitQuizBtn">Submit Quiz</button>`}
           ${canGoNext
-            ? `<button class="btn-amber" id="kNextModBtn">${nextIsFinal ? "Take Final Test →" : `Next: Module ${idx + 2} →`}</button>`
+            ? `<button type="button" class="btn-amber" id="kNextModBtn">${nextIsFinal ? "Take Final Test →" : `Next: Module ${idx + 2} →`}</button>`
             : ""}
           <span id="kQuizResult" class="muted-sm">${reviewSummary ? `<strong style="color:${reviewSummary.passed ? "var(--emerald)" : "var(--rose)"};">${reviewSummary.passed ? "Passed! Next module unlocked." : "Need 70% to pass. Reattempt to unlock the next module."}</strong>` : ""}</span>
         </div>
       </div>`;
 
+    $("kTabTheoryBtn")?.addEventListener("click", () => renderKaushalModule(mod, idx, forceFreshAttempt, "theory"));
+    $("kTabQuizBtn")?.addEventListener("click", () => renderKaushalModule(mod, idx, forceFreshAttempt, "quiz"));
+    $("kGoQuizBtn")?.addEventListener("click", () => {
+      renderKaushalModule(mod, idx, forceFreshAttempt, "quiz");
+      main.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("kBackTheoryBtn")?.addEventListener("click", () => {
+      renderKaushalModule(mod, idx, forceFreshAttempt, "theory");
+      main.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("kTheoryNextBtn")?.addEventListener("click", () => {
+      kActiveIdx = nextIsFinal ? "final" : idx + 1;
+      renderKaushalCourse();
+      $("kaushalCourseView")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
     $("kReattemptQuizBtn")?.addEventListener("click", () => {
-      renderKaushalModule(mod, idx, true);
+      renderKaushalModule(mod, idx, true, "quiz");
       main.querySelector(".k-quiz-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
 
@@ -630,8 +808,7 @@
         if (res.passed) {
           showToast(`Passed Module ${idx + 1} (${res.score}%)! Next module unlocked.`);
         }
-        // Re-render in full review mode showing chosen options, right/wrong badges & Reattempt button
-        renderKaushalModule(mod, idx, false);
+        renderKaushalModule(mod, idx, false, "quiz");
         main.querySelector(".k-quiz-card")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       } finally {
         if (subBtn) {
@@ -670,6 +847,204 @@
     const savedFinal = kProgress.final_answers || [];
     const hasSavedAttempt = !forceFreshAttempt && savedFinal.length === questions.length && savedFinal.some((a) => Number(a) >= 0);
     const reviewSummary = hasSavedAttempt ? scoreQuestionsClient(questions, savedFinal) : null;
+    const isFinalPassed = Boolean(
+      (reviewSummary && reviewSummary.passed) ||
+      Number(kProgress.final_test_score || 0) >= 70
+    );
+
+    const openPrintCert = (cert) => {
+      if (!cert || !cert.cert_id) {
+        showToast("Certificate is not ready yet.");
+        return;
+      }
+      const viewUrl = `/api/kaushal/certificates/${encodeURIComponent(cert.cert_id)}/view?autoprint=1`;
+      const win = window.open(viewUrl, "_blank", "noopener");
+      if (!win) {
+        showToast("Pop-up blocked. Please allow pop-ups or use Download PDF.");
+      }
+    };
+
+    const renderCertCard = (c) => {
+      const slot = $("kCertSlot");
+      if (!slot || !c) return;
+      const dateText = new Date(c.issued_at || Date.now()).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+      slot.innerHTML = `
+        <div class="cert-card cert-framed">
+          <div class="cert-inner-frame">
+            <div class="cert-brand">Bodhi · <span class="deva-accent">कौशल</span></div>
+            <div class="cert-eyebrow">CERTIFICATE OF COMPLETION</div>
+            <p class="cert-sub">This certifies that</p>
+            <h2 class="cert-name">${esc(c.learner_name)}</h2>
+            <p class="cert-sub">has successfully completed the fundamentals track for</p>
+            <h3 class="cert-course">${esc(c.stack_title)}</h3>
+            <div class="cert-score-pill">★ Final Assessment Score: ${c.score}%</div>
+            <div class="cert-meta">
+              <span>Date: <strong>${esc(dateText)}</strong></span>
+              <span>ID: <code>${esc(c.cert_id)}</code></span>
+              <span>Issued by: <strong>Bodhi Learning</strong></span>
+            </div>
+            <p class="cert-disclaimer">${esc(c.disclaimer || "Certificate of completion for basics only. This is not an accredited qualification.")}</p>
+            <div class="cert-actions">
+              <button type="button" class="btn-amber" id="kCertPrintBtn">Print Certificate</button>
+              <button type="button" class="ghost-btn" id="kCertDlPdfBtn">Download PDF</button>
+              <button type="button" class="ghost-btn" id="kCertDlPngBtn">Download PNG</button>
+            </div>
+          </div>
+        </div>`;
+
+      $("kCertPrintBtn")?.addEventListener("click", () => openPrintCert(c));
+
+      $("kCertDlPdfBtn")?.addEventListener("click", async () => {
+        const b = $("kCertDlPdfBtn");
+        if (b) { b.disabled = true; b.textContent = "Preparing PDF…"; }
+        try {
+          const url = `/api/kaushal/certificates/${encodeURIComponent(c.cert_id)}/pdf`;
+          const fname = `${String(c.learner_name || "learner").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${c.cert_id}.pdf`;
+          if (window.bodhiDownloadFile) {
+            await window.bodhiDownloadFile(url, fname);
+          } else {
+            const r = await fetch(url);
+            if (!r.ok) throw new Error("PDF unavailable");
+            const blob = await r.blob();
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = fname;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          }
+          showToast("Certificate PDF downloaded!");
+        } catch (err) {
+          showToast(err.message || "Could not download PDF.");
+        } finally {
+          if (b) { b.disabled = false; b.textContent = "Download PDF"; }
+        }
+      });
+
+      $("kCertDlPngBtn")?.addEventListener("click", () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = 1920;
+          canvas.height = 1358;
+          const ctx = canvas.getContext("2d");
+          const grad = ctx.createRadialGradient(960, 120, 40, 960, 680, 1100);
+          grad.addColorStop(0, "#FFFBEB");
+          grad.addColorStop(0.65, "#FAF5EB");
+          grad.addColorStop(1, "#F3E9D2");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.strokeStyle = "#1C1917";
+          ctx.lineWidth = 8;
+          ctx.strokeRect(56, 56, 1808, 1246);
+          ctx.strokeStyle = "#D97706";
+          ctx.lineWidth = 4;
+          ctx.strokeRect(84, 84, 1752, 1190);
+          const corners = [[112,112,1,1],[1808,112,-1,1],[112,1246,1,-1],[1808,1246,-1,-1]];
+          ctx.strokeStyle = "#B45309";
+          ctx.lineWidth = 6;
+          corners.forEach(([cx,cy,dx,dy]) => {
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + dy * 48);
+            ctx.lineTo(cx, cy);
+            ctx.lineTo(cx + dx * 48, cy);
+            ctx.stroke();
+          });
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#1C1917";
+          ctx.font = "bold 46px Georgia, serif";
+          ctx.fillText("Bodhi  ·  कौशल", 960, 220);
+          ctx.fillStyle = "#B45309";
+          ctx.font = "bold 26px system-ui, sans-serif";
+          ctx.fillText("CERTIFICATE OF COMPLETION", 960, 282);
+          ctx.fillStyle = "#57534E";
+          ctx.font = "28px system-ui, sans-serif";
+          ctx.fillText("THIS CERTIFIES THAT", 960, 420);
+          ctx.fillStyle = "#1C1917";
+          ctx.font = "bold 92px Georgia, serif";
+          ctx.fillText(String(c.learner_name || "Learner"), 960, 540);
+          ctx.strokeStyle = "#D97706";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(520, 578);
+          ctx.lineTo(1400, 578);
+          ctx.stroke();
+          ctx.fillStyle = "#57534E";
+          ctx.font = "30px system-ui, sans-serif";
+          ctx.fillText("has successfully completed the fundamentals track for", 960, 665);
+          ctx.fillStyle = "#1C1917";
+          ctx.font = "bold 56px Georgia, serif";
+          ctx.fillText(String(c.stack_title || "Course"), 960, 755);
+          ctx.fillStyle = "#FEF3C7";
+          ctx.strokeStyle = "#D97706";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(720, 815, 480, 66, 33);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#92400E";
+          ctx.font = "bold 28px system-ui, sans-serif";
+          ctx.fillText(`★  Final Score: ${c.score}%`, 960, 858);
+          ctx.strokeStyle = "#E5D9C3";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(180, 1020);
+          ctx.lineTo(1740, 1020);
+          ctx.stroke();
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#57534E";
+          ctx.font = "22px system-ui, sans-serif";
+          ctx.fillText("DATE ISSUED", 180, 1075);
+          ctx.fillStyle = "#1C1917";
+          ctx.font = "bold 28px system-ui, sans-serif";
+          ctx.fillText(dateText, 180, 1118);
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#57534E";
+          ctx.font = "22px system-ui, sans-serif";
+          ctx.fillText("CERTIFICATE ID", 960, 1075);
+          ctx.fillStyle = "#1C1917";
+          ctx.font = "bold 28px monospace";
+          ctx.fillText(String(c.cert_id || ""), 960, 1118);
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#57534E";
+          ctx.font = "22px system-ui, sans-serif";
+          ctx.fillText("ISSUED BY", 1740, 1075);
+          ctx.fillStyle = "#1C1917";
+          ctx.font = "bold 28px system-ui, sans-serif";
+          ctx.fillText("Bodhi Learning", 1740, 1118);
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#78716C";
+          ctx.font = "20px system-ui, sans-serif";
+          ctx.fillText(String(c.disclaimer || ""), 960, 1200);
+          const fname = `${String(c.learner_name || "learner").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${c.cert_id}.png`;
+          canvas.toBlob((blob) => {
+            if (!blob) return;
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = fname;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast("Certificate PNG downloaded!");
+          }, "image/png");
+        } catch (_) {
+          showToast("Could not generate PNG certificate.");
+        }
+      });
+    };
+
+    const resolveSavedCert = async () => {
+      if (kProgress.cert_id) {
+        try {
+          const r = await fetch(`/api/kaushal/verify/${encodeURIComponent(kProgress.cert_id)}`);
+          if (r.ok) return await r.json();
+        } catch (_) {}
+      }
+      return null;
+    };
 
     main.innerHTML = `
       <div class="k-quiz-card">
@@ -683,13 +1058,16 @@
         <p class="muted-sm">Score 70% or higher to receive your verifiable basics certificate.</p>
         <div class="field-stack" style="margin-top:12px;max-width:340px;">
           <label class="field-lbl">Name on certificate</label>
-          <input type="text" id="kLearnerName" class="text-input" value="${esc(currentUser.name || "Learner")}" maxlength="80" />
+          <input type="text" id="kLearnerName" class="text-input" value="${esc(kProgress.cert_learner_name || currentUser.name || "Learner")}" maxlength="80" />
         </div>
         ${buildQuizReviewHtml(questions, "kf", savedFinal, hasSavedAttempt)}
         <div class="k-quiz-actions">
           ${hasSavedAttempt
             ? `<button class="ghost-btn" id="kReattemptFinalBtn">↻ Reattempt Final Test</button>`
             : `<button class="btn-amber" id="kSubmitFinalBtn">Submit Final Test</button>`}
+          ${isFinalPassed
+            ? `<button type="button" class="btn-amber" id="kGetCertBtn">Get Your Certificate</button>`
+            : ""}
           <span id="kFinalResult" class="muted-sm">${reviewSummary ? `<strong style="color:${reviewSummary.passed ? "var(--emerald)" : "var(--rose)"};">Score: ${reviewSummary.score}% (${reviewSummary.correct}/${reviewSummary.total})</strong>` : ""}</span>
         </div>
         <div id="kCertSlot" style="margin-top:18px;"></div>
@@ -698,6 +1076,46 @@
     $("kReattemptFinalBtn")?.addEventListener("click", () => {
       renderKaushalFinal(true);
     });
+
+    $("kGetCertBtn")?.addEventListener("click", async () => {
+      const btn = $("kGetCertBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Opening…"; }
+      try {
+        const cert = await resolveSavedCert();
+        if (cert) {
+          renderCertCard(cert);
+          $("kCertSlot")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          openPrintCert(cert);
+        } else {
+          // Fallback for completions made before cert_id was stored in progress
+          const learner_name = $("kLearnerName")?.value.trim() || currentUser.name || "Learner";
+          const fallbackAnswers = hasSavedAttempt ? savedFinal : questions.map((q) => q.answer_index ?? 0);
+          const resp = await fetch(`/api/kaushal/stacks/${encodeURIComponent(kStack.slug)}/final`, {
+            method: "POST",
+            headers: authHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ answers: fallbackAnswers, learner_name }),
+          });
+          const res = await resp.json();
+          if (resp.ok && res.certificate) {
+            kProgress = res.progress || kProgress;
+            renderCertCard(res.certificate);
+            $("kCertSlot")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            openPrintCert(res.certificate);
+          } else {
+            showToast(res.detail || "Could not load your certificate. Please re-submit the Final Test.");
+          }
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Get Your Certificate"; }
+      }
+    });
+
+    // Auto-show existing framed certificate if already earned
+    if (isFinalPassed && kProgress.cert_id) {
+      resolveSavedCert().then((cert) => {
+        if (cert && $("kCertSlot")) renderCertCard(cert);
+      });
+    }
 
     $("kSubmitFinalBtn")?.addEventListener("click", async () => {
       const fBtn = $("kSubmitFinalBtn");
@@ -734,26 +1152,9 @@
         refreshKaushalRail();
         renderKaushalFinal(false);
         if (res.certificate) {
-          const c = res.certificate;
-          const slot = $("kCertSlot");
-          if (slot) {
-            slot.innerHTML = `
-              <div class="cert-card">
-                <div class="cert-eyebrow">BODHI · कौशल · CERTIFICATE OF COMPLETION</div>
-                <h2>${esc(c.learner_name)}</h2>
-                <p>successfully completed the basics track for</p>
-                <h3>${esc(c.stack_title)}</h3>
-                <div class="cert-meta">
-                  <span>Score: <strong>${c.score}%</strong></span>
-                  <span>ID: <code>${esc(c.cert_id)}</code></span>
-                  <span>Date: ${new Date(c.issued_at).toLocaleDateString()}</span>
-                </div>
-                <p class="cert-disclaimer">${esc(c.disclaimer)}</p>
-                <button class="ghost-btn" onclick="window.print()" style="margin-top:10px;">Print / Save Certificate</button>
-              </div>`;
-            slot.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          }
-          showToast("Certificate issued!");
+          renderCertCard(res.certificate);
+          $("kCertSlot")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          showToast("Certificate issued! Click Get Your Certificate to print or download.");
         } else {
           showToast("Need 70% to earn the certificate. Review and retry!");
         }
@@ -956,10 +1357,25 @@
     }
   }
 
+  function showGrihaList() {
+    clearInterval(activeTimerId);
+    $("grihaResultView")?.classList.add("hidden");
+    $("grihaFormCard")?.classList.remove("hidden");
+    $("grihaLibraryWrap")?.classList.remove("hidden");
+    $("view-griha")?.querySelector(".section-hero")?.classList.remove("hidden");
+    $("view-griha")?.querySelector(".section-hub")?.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function renderGrihaRefusal(safety) {
     const box = $("grihaResultView");
+    $("grihaFormCard")?.classList.add("hidden");
+    $("grihaLibraryWrap")?.classList.add("hidden");
+    $("view-griha")?.querySelector(".section-hero")?.classList.add("hidden");
     box.classList.remove("hidden");
     box.innerHTML = `
+      <div class="griha-page-bar">
+        <button type="button" class="ghost-btn" id="grihaBackToListBtn">← All Guides</button>
+      </div>
       <div class="safety-stop-card">
         <div class="safety-stop-head">🛑 STOP — Call a Professional</div>
         <p>For your safety, Bodhi does <strong>not</strong> provide repair steps for electrical hazards, internal appliance repairs, or anything involving sparks, burning smells, water, or shock.</p>
@@ -969,12 +1385,17 @@
           <ul>${(safety.advice || []).map((a) => `<li>${esc(a)}</li>`).join("")}</ul>
         </div>
       </div>`;
-    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("grihaBackToListBtn")?.addEventListener("click", showGrihaList);
+    $("view-griha")?.querySelector(".section-hub")?.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function renderGrihaGuide(guide) {
     clearInterval(activeTimerId);
     const box = $("grihaResultView");
+    // Open guide as its own dedicated page (hide hero title, form & library list!)
+    $("grihaFormCard")?.classList.add("hidden");
+    $("grihaLibraryWrap")?.classList.add("hidden");
+    $("view-griha")?.querySelector(".section-hero")?.classList.add("hidden");
     box.classList.remove("hidden");
     const warnings = guide.warnings || [];
     const allergies = guide.allergy_notes || [];
@@ -989,6 +1410,10 @@
     });
 
     box.innerHTML = `
+      <div class="griha-page-bar">
+        <button type="button" class="ghost-btn" id="grihaBackToListBtn">← All Guides</button>
+        <span class="muted-xs">${guide.cached ? "Saved Guide" : "New Guide"}</span>
+      </div>
       <div class="guide-card">
         <div class="guide-head">
           <div>
@@ -997,7 +1422,6 @@
             <h2 style="margin-top:8px;">${esc(guide.title)}</h2>
             <p class="muted-sm">${esc(guide.summary || "")}</p>
           </div>
-          <span class="muted-xs">${guide.cached ? "Saved Guide" : "Ready"}</span>
         </div>
 
         ${warnings.length || allergies.length ? `
@@ -1046,6 +1470,7 @@
         </div>
       </div>`;
 
+    box.querySelector("#grihaBackToListBtn")?.addEventListener("click", showGrihaList);
     box.querySelectorAll(".flow-node[data-jump-step]").forEach((fn) => {
       fn.addEventListener("click", (e) => {
         if (e.target.classList.contains("flow-check")) return;
@@ -1126,10 +1551,23 @@
         generateKaushalStack();
       });
     });
-    $("kBackToLibraryBtn")?.addEventListener("click", () => {
-      $("kaushalCourseView")?.classList.add("hidden");
-      $("kaushalPicker")?.classList.remove("hidden");
-      $("kaushalLibraryWrap")?.classList.remove("hidden");
+    $("kCopyLinkBtn")?.addEventListener("click", async () => {
+      if (!kStack?.slug) return;
+      const url = `${window.location.origin}/kaushal/${encodeURIComponent(kStack.slug)}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("Course link copied!");
+      } catch (_) {
+        showToast(url);
+      }
+    });
+    $("kBackToLibraryBtn")?.addEventListener("click", () => closeKaushalCourse());
+
+    // Global "← Home" back buttons across Kaushal, Griha, Parikshan & Tutor
+    document.querySelectorAll("[data-go-home]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (window.bodhiSwitchMode) window.bodhiSwitchMode("home");
+      });
     });
 
     document.querySelectorAll("#grihaTypeGroup .seg").forEach((b) => {

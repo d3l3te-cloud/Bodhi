@@ -242,6 +242,7 @@
         <div>
           <div class="summary-meta" style="margin-bottom:6px;">
             <span class="tag-pill amber">${esc(taskBadge)}</span>
+            ${pack.target_exam ? `<span class="tag-pill teal">${esc(pack.target_exam)} Pattern</span>` : ""}
             <span class="tag-pill">${esc((pack.difficulty || "mixed").toUpperCase())}</span>
             ${(pack.source_names || []).length ? `<span class="tag-pill teal">${esc(pack.source_names.join(", "))}</span>` : `<span class="tag-pill">Topic mode</span>`}
           </div>

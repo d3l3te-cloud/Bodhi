@@ -78,6 +78,7 @@
   const activeSpaceDesc = $("activeSpaceDesc");
   const outputLang = $("outputLang");
   const clearChatBtn = $("clearChatBtn");
+  const shareChatBtn = $("shareChatBtn");
   const chatMessages = $("chatMessages");
   const chatInput = $("chatInput");
   const chatSendBtn = $("chatSendBtn");
@@ -425,56 +426,86 @@
       if (!authModal.classList.contains("hidden")) authModal.classList.add("hidden");
     });
 
-    // Mode nav (Landing Home, Kaushal, Griha, Parikshan/Spaces, Tutor)
-    const switchMode = (mode) => {
+    // Mode nav (Landing Home, Kaushal, Griha, Parikshan/Spaces, Tutor) + URL routing
+    const MODE_PATHS = {
+      home: "/",
+      kaushal: "/kaushal",
+      griha: "/griha",
+      spaces: "/parikshan",
+      tutor: "/tutor",
+    };
+
+    function syncUrl(path, replace = false) {
+      try {
+        const cur = window.location.pathname + window.location.search;
+        if (cur === path) return;
+        if (replace) window.history.replaceState({}, "", path);
+        else window.history.pushState({}, "", path);
+      } catch (_) {}
+    }
+
+    const switchMode = (mode, opts = {}) => {
       document.querySelectorAll(".mode-tab").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
       document.querySelectorAll(".mode-view").forEach((v) => v.classList.remove("active"));
       $(`view-${mode}`)?.classList.add("active");
-      if (mode === "spaces" && !activeSpace) showHub();
+      if (mode === "spaces" && !activeSpace && !opts.skipHub) showHub({ skipUrl: true });
       if (mode !== "spaces") spaceCrumb.classList.add("hidden");
+      if (!opts.skipUrl && MODE_PATHS[mode]) {
+        syncUrl(MODE_PATHS[mode], !!opts.replace);
+      }
     };
     window.bodhiSwitchMode = switchMode;
 
+    const activateToolTab = (tabName, updateUrl = true) => {
+      const targetTab = $(`panel-${tabName}`) ? tabName : "chat";
+      activeTab = targetTab;
+      document.querySelectorAll(".tool-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === targetTab));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${targetTab}`));
+      clearChatBtn.classList.toggle("hidden", targetTab !== "chat");
+      shareChatBtn?.classList.toggle("hidden", targetTab !== "chat");
+      if (activeSpace) {
+        if (updateUrl) {
+          const qs = targetTab !== "chat" ? `?tab=${encodeURIComponent(targetTab)}` : "";
+          syncUrl(`/parikshan/${encodeURIComponent(activeSpace.id)}${qs}`, true);
+        }
+        window.bodhiRememberActivity?.({
+          mode: "spaces",
+          id: activeSpace.id,
+          title: activeSpace.name || "Study Space",
+          meta: "Document analysis & study",
+          pct: 0,
+          tab: targetTab,
+        });
+      }
+    };
+
     document.querySelectorAll(".mode-tab").forEach((btn) => {
-      btn.addEventListener("click", () => switchMode(btn.dataset.mode));
+      btn.addEventListener("click", () => {
+        if (btn.dataset.mode === "spaces" && activeSpace) {
+          switchMode("spaces", { skipHub: true });
+          const qs = activeTab !== "chat" ? `?tab=${encodeURIComponent(activeTab)}` : "";
+          syncUrl(`/parikshan/${encodeURIComponent(activeSpace.id)}${qs}`);
+        } else {
+          if (btn.dataset.mode !== "spaces") activeSpace = null;
+          switchMode(btn.dataset.mode);
+        }
+      });
     });
     $("enterKaushalBtn")?.addEventListener("click", () => switchMode("kaushal"));
     $("enterGrihaBtn")?.addEventListener("click", () => switchMode("griha"));
     $("enterParikshanBtn")?.addEventListener("click", () => switchMode("spaces"));
     $("enterTutorBtn")?.addEventListener("click", () => switchMode("tutor"));
-    // The floating button is rendered after the app script, so use delegated
-    // handling to guarantee the click is bound even on first page load.
-    document.addEventListener("click", (e) => {
-      const trigger = e.target.closest?.("#sidebarDoubtBtn");
-      if (!trigger) return;
-      e.preventDefault();
-      if (typeof window.bodhiOpenDoubt === "function") {
-        window.bodhiOpenDoubt();
-      } else {
-        $("doubtFab")?.click();
-      }
+    $("closeShareModal")?.addEventListener("click", () => $("shareLinkModal")?.classList.add("hidden"));
+    $("copyShareUrlBtn")?.addEventListener("click", async () => {
+      const val = $("shareUrlInput")?.value || "";
+      if (!val) return;
+      try { await navigator.clipboard.writeText(val); toast("Share link copied!"); } catch (_) {}
     });
+    $("shareOpenBodhiBtn")?.addEventListener("click", () => switchMode("home"));
 
     // Studio tabs
     document.querySelectorAll(".tool-tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activeTab = btn.dataset.tab;
-        document.querySelectorAll(".tool-tab").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        $(`panel-${activeTab}`).classList.add("active");
-        clearChatBtn.classList.toggle("hidden", activeTab !== "chat");
-        if (activeSpace) {
-          window.bodhiRememberActivity?.({
-            mode: "spaces",
-            id: activeSpace.id,
-            title: activeSpace.name || "Study Space",
-            meta: "Document analysis & study",
-            pct: 0,
-            tab: activeTab,
-          });
-        }
-      });
+      btn.addEventListener("click", () => activateToolTab(btn.dataset.tab, true));
     });
 
     // Hub navigation (logo goes back to Landing Home; ← Spaces goes to Spaces Hub)
@@ -548,6 +579,16 @@
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); }
     });
     clearChatBtn.addEventListener("click", clearSpaceChat);
+    shareChatBtn?.addEventListener("click", () => {
+      if (!activeSpace || !(activeSpace.chat_history || []).length) {
+        toast("Start a conversation first to share it.");
+        return;
+      }
+      const msgs = (activeSpace.chat_history || [])
+        .filter((m) => m && (m.role === "user" || m.role === "assistant") && String(m.content || "").trim())
+        .map((m) => ({ role: m.role, content: String(m.content) }));
+      shareConversation(`${activeSpace.name} — Chat`, msgs, activeSpace.id, activeSpace.name);
+    });
 
     // Generators
     genSummaryBtn.addEventListener("click", generateSummary);
@@ -617,13 +658,71 @@
     $("closeAuthModal").addEventListener("click", () => authModal.classList.add("hidden"));
 
     await checkStatus();
-    // Pre-fetch Spaces list quietly in background while showing the Landing Page
-    fetch("/api/spaces")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d && Array.isArray(d.spaces)) writeCache(spacesListCacheKey(), d.spaces);
-      })
-      .catch(() => {});
+
+    // Wait for Supabase auth session hydration before resolving deep-link routes on reload!
+    if (window.bodhiAuthReady) {
+      await Promise.race([
+        window.bodhiAuthReady,
+        new Promise((r) => setTimeout(r, 3500)),
+      ]);
+    }
+
+    async function applyRouteFromUrl() {
+      const path = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
+      const params = new URLSearchParams(window.location.search || "");
+      if (path.startsWith("/share/")) {
+        const shareId = path.slice("/share/".length).split("/")[0];
+        await openSharedView(shareId);
+        return;
+      }
+      if (path === "/tutor") {
+        switchMode("tutor", { skipUrl: true });
+        return;
+      }
+      if (path === "/kaushal") {
+        window.bodhiCloseKaushalCourse?.({ skipUrl: true });
+        switchMode("kaushal", { skipUrl: true });
+        return;
+      }
+      if (path.startsWith("/kaushal/")) {
+        const slug = decodeURIComponent(path.slice("/kaushal/".length).split("/")[0]);
+        switchMode("kaushal", { skipUrl: true });
+        if (slug) await window.bodhiOpenKaushalStack?.(slug, 0, { skipUrl: true });
+        return;
+      }
+      if (path === "/griha") {
+        switchMode("griha", { skipUrl: true });
+        return;
+      }
+      if (path === "/parikshan") {
+        activeSpace = null;
+        switchMode("spaces", { skipUrl: true });
+        return;
+      }
+      if (path.startsWith("/parikshan/")) {
+        const spaceId = decodeURIComponent(path.slice("/parikshan/".length).split("/")[0]);
+        const tabParam = params.get("tab") || "chat";
+        switchMode("spaces", { skipUrl: true, skipHub: true });
+        await openSpace(spaceId, { initialTab: tabParam, skipUrl: true });
+        return;
+      }
+      switchMode("home", { skipUrl: true });
+    }
+
+    window.addEventListener("popstate", () => {
+      applyRouteFromUrl();
+    });
+
+    await applyRouteFromUrl();
+
+    if ((window.location.pathname || "/") === "/") {
+      fetch("/api/spaces")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && Array.isArray(d.spaces)) writeCache(spacesListCacheKey(), d.spaces);
+        })
+        .catch(() => {});
+    }
   }
 
   async function checkStatus() {
@@ -758,13 +857,16 @@
     }
   }
 
-  async function showHub() {
+  async function showHub(opts = {}) {
     stopAudioPlayer();
     activeSpace = null;
     spaceCrumb.classList.add("hidden");
     spaceStudio.classList.add("hidden");
     spacesHub.classList.remove("hidden");
     document.documentElement.style.setProperty("--space-accent", "#f6b25e");
+    if (!opts.skipUrl) {
+      try { window.history.pushState({}, "", "/parikshan"); } catch (_) {}
+    }
 
     const seq = ++hubFetchSeq;
     const cached = readCache(spacesListCacheKey());
@@ -898,6 +1000,7 @@
     spacesHub.classList.add("hidden");
     spaceStudio.classList.remove("hidden");
     clearChatBtn.classList.toggle("hidden", activeTab !== "chat");
+    shareChatBtn?.classList.toggle("hidden", activeTab !== "chat");
 
     renderSourcesList();
     renderChatHistory(sp.chat_history || []);
@@ -913,8 +1016,13 @@
     };
   }
 
-  async function openSpace(spaceId) {
+  async function openSpace(spaceId, opts = {}) {
     const seq = ++openSpaceSeq;
+    const requestedTab = opts.initialTab || activeTab || "chat";
+    if (!opts.skipUrl) {
+      const qs = requestedTab && requestedTab !== "chat" ? `?tab=${encodeURIComponent(requestedTab)}` : "";
+      try { window.history.pushState({}, "", `/parikshan/${encodeURIComponent(spaceId)}${qs}`); } catch (_) {}
+    }
     const cached = readCache(spaceDetailCacheKey(spaceId));
     if (cached && cached.id === spaceId) {
       hydrateSpace(cached, true);
@@ -924,7 +1032,7 @@
         title: cached.name || "Study Space",
         meta: "Document analysis & study",
         pct: 0,
-        tab: activeTab,
+        tab: requestedTab,
       });
     } else {
       // Show studio immediately with a crisp loading state so clicks always feel responsive
@@ -932,23 +1040,34 @@
       spacesHub.classList.add("hidden");
       spaceStudio.classList.remove("hidden");
       activeSpaceName.textContent = "Loading Space…";
-      activeSpaceDesc.textContent = "Fetching sources & history…";
+      activeSpaceDesc.textContent = "Checking access & fetching history…";
       chatMessages.innerHTML = `<div class="space-loading-state"><span class="hub-sync-dot"></span><span>Opening Space…</span></div>`;
     }
 
     try {
-      const resp = await fetch(`/api/spaces/${spaceId}`);
+      const resp = await fetch(`/api/spaces/${encodeURIComponent(spaceId)}`);
       if (seq !== openSpaceSeq) return;
       if (!resp.ok) {
-        if (!cached) {
-          toast("Space not found");
-          showHub();
+        // Strict auth / ownership enforcement on direct URL open or refresh!
+        removeCache(spaceDetailCacheKey(spaceId));
+        if (resp.status === 401 || resp.status === 403) {
+          toast("You are not authorized to access this Space.");
+        } else {
+          toast("Space not found or access denied.");
         }
+        await showHub();
         return;
       }
       const fresh = await resp.json();
       writeCache(spaceDetailCacheKey(spaceId), fresh);
       hydrateSpace(fresh, false);
+      if (opts.initialTab && $(`panel-${opts.initialTab}`)) {
+        activeTab = opts.initialTab;
+        document.querySelectorAll(".tool-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === activeTab));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${activeTab}`));
+        clearChatBtn.classList.toggle("hidden", activeTab !== "chat");
+        shareChatBtn?.classList.toggle("hidden", activeTab !== "chat");
+      }
       window.bodhiRememberActivity?.({
         mode: "spaces",
         id: spaceId,
@@ -971,7 +1090,7 @@
         });
       } else {
         toast("Couldn't open Space — check your connection.");
-        showHub();
+        await showHub();
       }
     }
   }
@@ -1255,6 +1374,71 @@
   }
   window.bodhiOpenExportPreview = openExportPreview;
 
+  async function shareConversation(title, messages, spaceId = "", spaceName = "") {
+    if (!messages || !messages.length) return;
+    toast("Creating share link…");
+    try {
+      const resp = await fetch("/api/chat/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: String(title || "Bodhi Shared Chat").slice(0, 140),
+          space_id: String(spaceId || ""),
+          space_name: String(spaceName || ""),
+          messages: messages.slice(-60),
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || "Could not create share link.");
+      const fullUrl = `${window.location.origin}${data.share_url}`;
+      if ($("shareUrlInput")) $("shareUrlInput").value = fullUrl;
+      if ($("openSharePreviewLink")) $("openSharePreviewLink").href = data.share_url;
+      try { await navigator.clipboard.writeText(fullUrl); toast("Share link copied!"); } catch (_) {}
+      $("shareLinkModal")?.classList.remove("hidden");
+    } catch (err) {
+      toast(err.message || "Share failed.");
+    }
+  }
+
+  async function openSharedView(shareId) {
+    document.querySelectorAll(".mode-tab").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".mode-view").forEach((v) => v.classList.remove("active"));
+    $("view-share")?.classList.add("active");
+    spaceCrumb.classList.add("hidden");
+    const thread = $("shareThread");
+    if (thread) thread.innerHTML = `<div class="space-loading-state"><span class="hub-sync-dot"></span><span>Loading shared conversation…</span></div>`;
+    try {
+      const resp = await fetch(`/api/chat/share/${encodeURIComponent(shareId)}`);
+      if (!resp.ok) throw new Error("This shared link was not found or has expired.");
+      const data = await resp.json();
+      if ($("sharePageTitle")) $("sharePageTitle").textContent = data.title || "Shared Conversation";
+      if ($("shareSpaceBadge")) $("shareSpaceBadge").textContent = data.space_name ? `Shared from ${data.space_name}` : "Shared via Bodhi";
+      if ($("sharePageMeta")) {
+        const dt = data.created_at ? new Date(data.created_at * 1000).toLocaleString() : "";
+        $("sharePageMeta").textContent = dt ? `Snapshot created ${dt} · Read-only` : "Read-only snapshot";
+      }
+      if (thread) {
+        thread.innerHTML = "";
+        for (const m of data.messages || []) {
+          const card = document.createElement("div");
+          card.className = `share-msg ${m.role === "user" ? "user" : "ai"}`;
+          if (m.role === "user") {
+            card.textContent = m.content;
+          } else {
+            card.innerHTML = `<div class="md-content">${renderRichMarkdown(m.content)}</div>`;
+          }
+          thread.appendChild(card);
+        }
+        await typesetMath(thread);
+      }
+      $("shareCopyAllBtn")?.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(window.location.href); toast("Link copied!"); } catch (_) {}
+      }, { once: true });
+    } catch (err) {
+      if (thread) thread.innerHTML = `<div class="safety-stop-card"><div class="safety-stop-head">Link Unavailable</div><p>${escapeHtml(err.message)}</p></div>`;
+    }
+  }
+
   function createMessageNode(role, text, sources = [], animate = false, attachment = null, quiz = null) {
     const row = document.createElement("div");
     row.className = `msg-row ${role}`;
@@ -1372,8 +1556,29 @@
       navigator.clipboard.writeText(activeText);
       toast("Answer copied");
     };
+
+    const shareBtn = document.createElement("button");
+    shareBtn.className = "msg-action-btn";
+    shareBtn.textContent = "Share";
+    shareBtn.title = "Create shareable link for this response";
+    shareBtn.onclick = () => {
+      const activeText = (!showingOriginal && translatedCache[outputLang.value]) ? translatedCache[outputLang.value] : text;
+      const prevRow = row.previousElementSibling;
+      const prevUserText = prevRow?.classList.contains("user") ? (prevRow.textContent || "").trim() : "";
+      const payloadMsgs = prevUserText
+        ? [{ role: "user", content: prevUserText }, { role: "assistant", content: activeText }]
+        : [{ role: "assistant", content: activeText }];
+      shareConversation(
+        prevUserText ? prevUserText.slice(0, 72) : (activeSpace?.name || "Bodhi Response"),
+        payloadMsgs,
+        activeSpace?.id || "",
+        activeSpace?.name || ""
+      );
+    };
+
     actionGroup.appendChild(translateBtn);
     actionGroup.appendChild(copyBtn);
+    actionGroup.appendChild(shareBtn);
     footer.appendChild(cites);
     footer.appendChild(actionGroup);
     bubble.appendChild(footer);

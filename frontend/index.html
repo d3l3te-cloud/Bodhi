@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
   <script src="/static/mathjax-config.js"></script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" integrity="sha384-AHAnt9ZhGeHIrydA1Kp1L7FN+2UosbF7RQg6C+9Is/a7kDpQ1684C2iH2VWil6r4" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="/static/style.css?v=20261229c" />
+  <link rel="stylesheet" href="/static/style.css?v=20261229ab" />
 </head>
 <body>
   <div class="app-shell sculptural-shell">
@@ -218,7 +218,7 @@
           <article class="v2-card v2-tutor col-5">
             <div class="v2-tutor-top">
               <span class="v2-badge-solid" style="background:var(--hue-tutor)"><span class="font-deva">गुरु</span> · VOICE TUTOR</span>
-              <span class="v2-status-pill"><span class="v2-pulse-dot"></span> Beta · Visual Canvas</span>
+              <span class="v2-status-pill"><span class="v2-pulse-dot"></span> Beta · Guided Lessons</span>
             </div>
             <div class="v2-voice-strip" aria-hidden="true">
               <div class="v2-mic-orb">
@@ -230,27 +230,20 @@
                 <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
               </div>
             </div>
-            <div class="v2-sketch-pad" aria-hidden="true">
-              <span class="v2-sketch-cmd">draw: binary_search()</span>
-              <svg viewBox="0 0 320 62" width="100%" height="58">
-                <g font-family="JetBrains Mono" font-size="11" font-weight="700" text-anchor="middle">
-                  <rect x="26" y="18" width="44" height="30" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
-                  <text x="48" y="37" fill="var(--text)">2</text>
-                  <rect x="82" y="18" width="44" height="30" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
-                  <text x="104" y="37" fill="var(--text)">5</text>
-                  <rect x="138" y="18" width="44" height="30" rx="7" fill="#B388FF" stroke="#12131A" stroke-width="2"/>
-                  <text x="160" y="37" fill="#12131A">8</text>
-                  <rect x="194" y="18" width="44" height="30" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
-                  <text x="216" y="37" fill="var(--text)">12</text>
-                  <rect x="250" y="18" width="44" height="30" rx="7" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"/>
-                  <text x="272" y="37" fill="var(--text)">19</text>
-                  <text x="160" y="10" font-size="9.5" fill="var(--accent-tutor)">mid = 8</text>
-                </g>
-              </svg>
+            <div class="v2-lesson-mini" aria-hidden="true">
+              <div class="v2-lesson-mini-top">
+                <span class="v2-lesson-tag">KEY CONCEPT</span>
+                
+              </div>
+              <div class="v2-lesson-mini-title">Binary Search — Core Idea</div>
+              <div class="v2-lesson-mini-row">
+                <span class="v2-lesson-formula">T(n) = O(log n)</span>
+                <span class="v2-lesson-pill">Quiz · PDF</span>
+              </div>
             </div>
             <div>
               <h2 class="v2-card-title" style="margin-top:2px">Tutor</h2>
-              <p class="v2-card-desc">Talk through tough concepts with a voice tutor that draws visual explanations as it speaks.</p>
+              <p class="v2-card-desc">Ask any topic by voice or text for research-backed visual lessons with MathJax, verified diagrams, clear narration &amp; downloadable PDFs.</p>
             </div>
             <button type="button" class="v2-cta-pill" id="enterTutorBtn" style="background:var(--hue-tutor)">Open Tutor →</button>
           </article>
@@ -303,6 +296,7 @@
     <div class="spaces-hub" id="spacesHub">
       <div class="hub-inner">
         <div class="hub-hero">
+          <button type="button" class="ghost-btn back-home-btn" data-go-home="1" aria-label="Back to Home">← Home</button>
           <img src="/brand/bodhi-logo-short.svg" alt="Bodhi" class="hub-mark" />
           <div>
             <h1><span class="deva-accent-marigold">परीक्षण</span> Parikshan</h1>
@@ -430,6 +424,7 @@
           <button class="tool-tab" data-tab="infographic">Infographics</button>
           <button class="tool-tab" data-tab="quiz">Quiz</button>
           <button class="tool-tab" data-tab="export">Files</button>
+          <button class="tool-tab-clear hidden" id="shareChatBtn" title="Create shareable link">↗ Share</button>
           <button class="tool-tab-clear hidden" id="clearChatBtn" title="Clear conversation">Clear chat</button>
         </div>
 
@@ -584,12 +579,12 @@
               <span class="tag-pill amber" id="examSourceBadge">Upload and select study material</span>
             </div>
 
-            <textarea id="examTopicInput" class="exm-textarea" rows="2" placeholder="Optional focus based on the selected study material (e.g. '40 marks, 60 mins paper with 5 MCQs, 4 numericals &amp; 2 long questions')…" maxlength="6000"></textarea>
+            <textarea id="examTopicInput" class="exm-textarea" rows="2" placeholder="Describe your paper or focus — mention GATE, JEE, NEET, CBSE, UPSC, etc. to match real PYQ patterns &amp; marking schemes…" maxlength="6000"></textarea>
 
-            <div class="exm-options-row">
+            <div class="exm-clean-grid">
               <div class="cfg-block">
                 <span class="cfg-label">Difficulty</span>
-                <select id="examDiffSelect" class="mini-select" style="padding:6px 10px;">
+                <select id="examDiffSelect" class="mini-select exm-field">
                   <option value="mixed" selected>Balanced</option>
                   <option value="easy">Easy</option>
                   <option value="medium">Medium</option>
@@ -600,7 +595,7 @@
               <div id="examQuizOpts" class="exm-sub-opts hidden">
                 <div class="cfg-block">
                   <span class="cfg-label">Questions</span>
-                  <select id="examQuizCountSelect" class="mini-select" style="padding:6px 10px;">
+                  <select id="examQuizCountSelect" class="mini-select exm-field">
                     <option value="5">5 MCQs</option>
                     <option value="6" selected>6 MCQs</option>
                     <option value="8">8 MCQs</option>
@@ -609,29 +604,32 @@
                 </div>
               </div>
 
-              <div id="examPaperOpts" class="exm-sub-opts hidden">
-                <div class="cfg-block">
-                  <span class="cfg-label">Full Marks</span>
-                  <input type="number" id="examMarksSelect" class="mini-select exm-num-input" min="5" max="500" value="50" aria-label="Full Marks" />
+              <div id="examPaperOpts" class="exm-paper-grid hidden">
+                <div class="exm-meta-row">
+                  <div class="cfg-block">
+                    <span class="cfg-label">Full Marks</span>
+                    <input type="number" id="examMarksSelect" class="mini-select exm-field" min="5" max="500" value="50" aria-label="Full Marks" />
+                  </div>
+                  <div class="cfg-block">
+                    <span class="cfg-label">Duration</span>
+                    <input type="text" id="examDurationSelect" class="mini-select exm-field" value="90 mins" placeholder="e.g. 60 mins" maxlength="60" aria-label="Duration" />
+                  </div>
+                  <div class="cfg-block">
+                    <span class="cfg-label">Pattern Style</span>
+                    <select id="examSimSelect" class="mini-select exm-field">
+                      <option value="same_pattern_new_questions" selected>Same Pattern, New Qs</option>
+                      <option value="same_topics_similar">Close to Reference</option>
+                      <option value="mixed_variation">Balanced Mix</option>
+                    </select>
+                  </div>
+                  <label class="hz-check exm-ans-toggle">
+                    <input type="checkbox" id="examIncludeAnswers" checked />
+                    <span>Answer Key</span>
+                  </label>
                 </div>
-                <div class="cfg-block">
-                  <span class="cfg-label">Time / Duration</span>
-                  <input type="text" id="examDurationSelect" class="mini-select exm-dur-input" value="90 mins" placeholder="e.g. 1 hr 15 mins" maxlength="60" aria-label="Duration" />
-                </div>
-                <div class="cfg-block">
-                  <span class="cfg-label">Pattern Style</span>
-                  <select id="examSimSelect" class="mini-select" style="padding:6px 10px;">
-                    <option value="same_pattern_new_questions" selected>Same Pattern, New Qs</option>
-                    <option value="same_topics_similar">Close to Reference</option>
-                    <option value="mixed_variation">Balanced Mix</option>
-                  </select>
-                </div>
-                <label class="hz-check" style="margin-top:14px;">
-                  <input type="checkbox" id="examIncludeAnswers" checked />
-                  <span>Answer Key</span>
-                </label>
+
                 <div class="exm-qtypes-wrap">
-                  <span class="cfg-label">Question Types (optional — or write in prompt!)</span>
+                  <span class="cfg-label">Question Types <span class="muted-xs">(select one or more to strictly enforce)</span></span>
                   <div class="exm-qtypes" id="examQTypes">
                     <button type="button" class="p-chip exm-qt" data-qt="MCQ">MCQ</button>
                     <button type="button" class="p-chip exm-qt" data-qt="Short Answer">Short</button>
@@ -644,18 +642,11 @@
                     <button type="button" class="p-chip exm-qt" data-qt="Coding / Algorithm">Coding</button>
                   </div>
                 </div>
-                <input type="text" id="examPatternInput" class="focus-input wide" placeholder="Optional paper blueprint (e.g. Sec A: 5×1 MCQs, Sec B: 5×3 short, Sec C: 2×5 long — prompt values override defaults!)" maxlength="1500" />
+
+                <input type="text" id="examPatternInput" class="focus-input wide" placeholder="Optional blueprint (e.g. GATE style: 10×1m + 10×2m, or Sec A: 5×1 MCQs, Sec B: 5×3 short…)" maxlength="1500" />
               </div>
 
               <button class="btn-amber exm-gen-btn" id="examGenerateBtn">Explain Easily</button>
-            </div>
-
-            <div class="exm-starter-row">
-              <span class="muted-xs">Try:</span>
-              <button class="p-chip exm-starter" data-topic="Class 12 Physics — Electrostatics & Gauss Law" data-task="explain">Electrostatics</button>
-              <button class="p-chip exm-starter" data-topic="GATE Operating Systems — Deadlocks & CPU Scheduling" data-task="paper">GATE OS Paper</button>
-              <button class="p-chip exm-starter" data-topic="Calculus — Derivatives, Chain Rule & Integration" data-task="formulas">Calculus Formulas</button>
-              <button class="p-chip exm-starter" data-topic="Data Structures — Trees, Heaps & Graphs" data-task="quiz">DSA Quiz</button>
             </div>
           </div>
 
@@ -668,16 +659,17 @@
     </div>
   </section>
 
-  <!-- FEATURE 2: BODHI TUTOR (Clean minimal black/themed 60fps voice-synced visual stage) -->
+  <!-- FEATURE 2: BODHI TUTOR (Verified Slide-Deck Teacher with MathJax & clean voiceover) -->
   <section id="view-tutor" class="mode-view">
     <div class="tutor-shell" id="tutorShell" data-tstate="idle">
       <div class="tutor-aura"></div>
 
-      <!-- Minimal floating top bar inside Tutor -->
+      <!-- Clean Top Bar -->
       <div class="tutor-topbar">
         <div class="tutor-top-left">
-          <span class="tutor-beta-pill">Beta</span>
-          <span class="tutor-topic-lbl" id="tutorTopicLbl">Visual Whiteboard</span>
+          <button type="button" class="tutor-pill-btn back-home-btn" data-go-home="1" aria-label="Back to Home">← Home</button>
+          <span class="tutor-beta-pill">Guided</span>
+          <span class="tutor-topic-lbl" id="tutorTopicLbl">Bodhi Tutor</span>
         </div>
         <div class="tutor-top-right">
           <select id="tutorLangSelect" class="tutor-select" aria-label="Tutor language">
@@ -698,68 +690,95 @@
             <option value="auto">Voice: Auto</option>
           </select>
           <button class="tutor-pill-btn accent hidden" id="tutorQuizBtn">Quiz</button>
-          <button class="tutor-pill-btn accent hidden" id="tutorNotesBtn">Notes</button>
-          <button class="tutor-pill-btn hidden" id="tutorNewBtn" title="New session">New</button>
-          <button class="tutor-pill-btn tutor-fs-btn" id="tutorFsBtn" title="Locked fullscreen focus mode (F)" aria-label="Enter locked fullscreen">
+          <button class="tutor-pill-btn accent hidden" id="tutorSlidesDlBtn" title="Download visual deck as PDF">Deck PDF</button>
+          <button class="tutor-pill-btn accent hidden" id="tutorNotesBtn" title="Download study notes as PDF">Notes PDF</button>
+          <button class="tutor-pill-btn hidden" id="tutorNewBtn" title="New lesson">New</button>
+          <button class="tutor-pill-btn tutor-fs-btn" id="tutorFsBtn" title="Fullscreen mode (F)" aria-label="Enter fullscreen">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
             </svg>
             <span class="tutor-fs-lbl">Fullscreen</span>
           </button>
           <div class="tutor-fs-lockbar hidden" id="tutorFsLockBar">
-            <button class="tutor-pill-btn accent" id="tutorFsLockToggle" title="Lock or unlock fullscreen controls" aria-label="Unlock controls">
-              <span id="tutorFsLockIcon">🔒</span>
-              <span id="tutorFsLockTxt">Locked</span>
-            </button>
             <button class="tutor-pill-btn" id="tutorFsExitBtn" title="Exit fullscreen (Esc)" aria-label="Exit fullscreen">Exit</button>
           </div>
         </div>
       </div>
 
       <!-- Centerpiece Stage -->
-      <div class="tutor-stage">
-        <!-- Idle / Listening / Thinking Whiteboard Empty State -->
+      <div class="tutor-stage tutor-slide-stage">
+        <!-- Idle / Ask / Loading State -->
         <div class="tutor-orb-view" id="tutorOrbView">
           <div class="tutor-wb-header">
-            <div class="tutor-orb-wrap" id="tutorOrbTap" role="button" tabindex="0" aria-label="Speak to Bodhi Tutor">
-              <canvas id="tutorOrbCanvas" width="480" height="480"></canvas>
+            <div class="tutor-slides-hero-icon" aria-hidden="true">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="3" width="20" height="14" rx="2"/>
+                <path d="M8 21h8M12 17v4M7 8h6M7 12h10"/>
+              </svg>
             </div>
-            <p class="tutor-status-text" id="tutorStatusText">Try asking me to draw and explain…</p>
+            <h2 class="tutor-hero-title">What would you like to learn?</h2>
+            <p class="tutor-status-text" id="tutorStatusText">Research-backed visual lessons with MathJax, verified diagrams, clear narration &amp; downloadable PDFs.</p>
           </div>
+          <div class="tprog-card hidden" id="tutorProgressBox" role="status" aria-live="polite"></div>
           <div class="tutor-starters" id="tutorStarters">
-            <button class="tutor-chip" data-topic="Explain how Binary Search works">Binary Search</button>
-            <button class="tutor-chip" data-topic="Explain how a Linked List works">Linked List</button>
-            <button class="tutor-chip" data-topic="Explain gravity and free fall">Gravity</button>
-            <button class="tutor-chip" data-topic="Explain derivatives intuitively">Derivatives</button>
-            <button class="tutor-chip" data-topic="Explain how sound waves travel">Sound Waves</button>
+            <button class="tutor-chip" data-topic="Binary Search">Binary Search</button>
+            <button class="tutor-chip" data-topic="Photosynthesis">Photosynthesis</button>
+            <button class="tutor-chip" data-topic="Newton's Laws of Motion">Newton's Laws</button>
+            <button class="tutor-chip" data-topic="Linked List data structure">Linked List</button>
+            <button class="tutor-chip" data-topic="Derivatives in Calculus">Derivatives</button>
+            <button class="tutor-chip" data-topic="Solar System">Solar System</button>
           </div>
         </div>
 
-        <!-- Live 60fps Animated Lesson Canvas -->
-        <div class="tutor-canvas-view hidden" id="tutorCanvasView">
-          <div class="tutor-canvas-frame" id="tutorCanvasFrame">
-            <canvas id="tutorAnimCanvas"></canvas>
-            <div class="tutor-widget-host hidden" id="tutorWidgetHost"></div>
-            <!-- Miniature live audio-reactive orb docked cleanly inside reserved top-right corner -->
-            <canvas id="tutorMiniOrb" width="88" height="88" class="tutor-mini-orb"></canvas>
-          </div>
-          <div class="tutor-beat-bar">
-            <div class="tutor-beat-fill" id="tutorBeatFill"></div>
-          </div>
-          <div class="tutor-caption-row">
-            <p class="tutor-caption" id="tutorCaption"></p>
-            <div class="tutor-meta-right">
-              <span class="tutor-sync-pill hidden" id="tutorSyncPill"><span class="sync-dot"></span><span id="tutorSyncTxt">Preparing scene…</span></span>
-              <span class="tutor-beat-step" id="tutorBeatStep"></span>
+        <!-- Verified Slide Deck Player -->
+        <div class="tutor-deck-view hidden" id="tutorDeckView">
+          <div class="tslide-card" id="tutorSlideCard">
+            <div class="tslide-head">
+              <span class="tslide-tag" id="tutorSlideTag">Overview</span>
+              <div class="tslide-head-right">
+                <a class="tslide-src-pill hidden" id="tutorSrcPill" target="_blank" rel="noopener noreferrer">Source: Wikipedia ↗</a>
+                <span class="tslide-counter" id="tutorSlideCounter">1 / 5</span>
+              </div>
             </div>
+            <h2 class="tslide-title" id="tutorSlideTitle"></h2>
+            <div class="tslide-grid" id="tutorSlideGrid">
+              <div class="tslide-left">
+                <ul class="tslide-bullets" id="tutorSlideBullets"></ul>
+                <div class="tslide-formula hidden" id="tutorSlideFormula"></div>
+                <div class="tslide-example hidden" id="tutorSlideExample"></div>
+              </div>
+              <figure class="tslide-fig hidden" id="tutorSlideFig">
+                <img id="tutorSlideImg" alt="" loading="lazy" />
+                <figcaption id="tutorSlideFigCap"></figcaption>
+              </figure>
+            </div>
+            <div class="tslide-takeaway hidden" id="tutorSlideTakeaway"></div>
           </div>
-          <!-- Check-in prompt after lesson beats -->
+
+          <!-- Lesson Navigation + Voiceover Controls -->
+          <div class="tslide-controls">
+            <button class="tslide-nav-btn" id="tutorPrevSlideBtn" aria-label="Previous page">← Back</button>
+            <div class="tslide-dots" id="tutorSlideDots"></div>
+            <button class="tslide-nav-btn" id="tutorNextSlideBtn" aria-label="Next page">Next →</button>
+          </div>
+
+          <!-- Clean Spoken Narration Subtitle Bar -->
+          <div class="tslide-caption-bar">
+            <button class="tslide-play-btn" id="tutorPlayVoiceBtn" title="Play or pause voiceover">🔊 Play</button>
+            <p class="tslide-caption" id="tutorCaption"></p>
+          </div>
+
+          <!-- Verified multi-source reference links -->
+          <div class="tsrc-strip hidden" id="tutorSourcesStrip"></div>
+
+          <!-- Check-in strip shown on the last page -->
           <div class="tutor-checkin hidden" id="tutorCheckin">
             <p id="tutorCheckinQ"></p>
             <div class="tutor-checkin-actions">
-              <button class="tutor-pill-btn accent" id="tutorAskFollowBtn">Ask / Continue</button>
-              <button class="tutor-pill-btn" id="tutorCheckQuizBtn">Take Timed Quiz</button>
-              <button class="tutor-pill-btn" id="tutorCheckNotesBtn">Get Notes (PDF)</button>
+              <button class="tutor-pill-btn accent" id="tutorCheckQuizBtn">Take Timed Quiz</button>
+              <button class="tutor-pill-btn" id="tutorCheckSlidesPdfBtn">Export PDF</button>
+              <button class="tutor-pill-btn" id="tutorCheckSlidesHtmlBtn">Interactive Deck</button>
+              <button class="tutor-pill-btn" id="tutorCheckNotesBtn">Download Notes</button>
             </div>
           </div>
         </div>
@@ -767,29 +786,24 @@
         <!-- Timed Interactive Quiz Overlay -->
         <div class="tutor-overlay-card hidden" id="tutorQuizCard"></div>
 
-        <!-- Lazy On-Demand Notes Sheet -->
+        <!-- On-Demand Notes & Exports Overlay -->
         <div class="tutor-overlay-card hidden" id="tutorNotesCard"></div>
       </div>
 
-      <!-- Minimal Floating Bottom Dock (Mic + Ghost Prompt Input) -->
+      <!-- Minimal Floating Bottom Dock (Mic + Topic Input) -->
       <div class="tutor-dock-wrap">
         <div class="tutor-dock">
-          <button class="tutor-mic-btn" id="tutorMicBtn" aria-label="Speak to Tutor (Space)" title="Speak or interrupt (Space)">
+          <button class="tutor-mic-btn" id="tutorMicBtn" aria-label="Speak to Tutor" title="Speak a topic or question">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
               <line x1="12" y1="19" x2="12" y2="22"/>
             </svg>
           </button>
-          <input id="tutorInput" type="text" placeholder="Ask any topic, quiz me, or say “notes”…" autocomplete="off" />
-          <button class="tutor-dock-icon hidden" id="tutorPauseBtn" aria-label="Pause or resume" title="Pause / Resume">
-            <svg id="tutorPauseIcon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>
-            </svg>
-          </button>
+          <input id="tutorInput" type="text" placeholder="Ask any topic, quiz me, or say “notes” / “export deck”…" autocomplete="off" />
           <button class="tutor-send-btn" id="tutorSendBtn" aria-label="Send">→</button>
         </div>
-        <p class="tutor-disclaimer" role="note">Tutor is in beta. Always double-check formulas and code.</p>
+        <p class="tutor-disclaimer" role="note">Grounded in multiple verified sources when available · Verify key exam formulas independently.</p>
       </div>
     </div>
   </section>
@@ -809,6 +823,7 @@
             <h1><span class="deva-accent-indigo">कौशल</span> Kaushal</h1>
             <p class="hub-sub">Master a tech skill step-by-step with hands-on tasks, quizzes, and a certificate.</p>
           </div>
+          <button type="button" class="ghost-btn back-home-btn section-pill" data-go-home="1" aria-label="Back to Home">← Home</button>
         </div>
 
         <!-- Stack Picker -->
@@ -843,7 +858,10 @@
               <h2 id="kCourseTitle" style="margin-top:6px;">Course</h2>
               <p class="muted-sm" id="kCourseDesc"></p>
             </div>
-            <button class="ghost-btn" id="kBackToLibraryBtn">← All Stacks</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="ghost-btn" id="kCopyLinkBtn">Copy Link</button>
+              <button class="ghost-btn" id="kBackToLibraryBtn">← All Stacks</button>
+            </div>
           </div>
           <div class="course-layout">
             <aside class="course-rail" id="kModuleRail"></aside>
@@ -870,17 +888,13 @@
             <h1><span class="deva-accent-sage">गृह</span> Griha</h1>
             <p class="hub-sub">Step-by-step guides for cooking, organizing, and safe everyday fixes with built-in safety checks.</p>
           </div>
+          <button type="button" class="ghost-btn back-home-btn section-pill" data-go-home="1" aria-label="Back to Home">← Home</button>
         </div>
 
         <!-- Griha Request Form -->
         <div class="mod-form-card" id="grihaFormCard">
           <div class="mod-form-row" style="margin-bottom:10px;">
-            <div class="seg-group" id="grihaTypeGroup">
-              <button class="seg active" data-val="general">Any Task</button>
-              <button class="seg" data-val="recipe">Recipe</button>
-              <button class="seg" data-val="repair">Safe Fix</button>
-            </div>
-            <input type="text" id="grihaTaskInput" class="text-input mod-grow" placeholder="What do you want to make or fix today?" maxlength="140" />
+            <input type="text" id="grihaTaskInput" class="text-input mod-grow" placeholder="What do you want to cook, organize, or fix today?" maxlength="140" />
             <button class="btn-amber btn-sage" id="grihaGenerateBtn">Show me how →</button>
           </div>
           <input type="text" id="grihaDetailsInput" class="text-input" style="width:100%;" placeholder="Optional details (goal, available tools/ingredients, space size, allergies, or constraints…)" maxlength="400" />
@@ -1042,23 +1056,81 @@
     </div>
   </div>
 
-  <!-- Mandatory Google Sign-In Gate (shown when Supabase OAuth is enabled & user is signed out) -->
+  <!-- Mandatory Sign-In Gate (Google OAuth + Email/Password via Supabase) -->
   <div class="auth-gate-overlay hidden" id="authGateOverlay" role="dialog" aria-modal="true" aria-labelledby="authGateTitle">
     <div class="auth-gate-card">
       <img src="/brand/bodhi-logo-short.svg" alt="Bodhi" class="auth-gate-emblem" />
       <h1 id="authGateTitle">Bodhi <span class="deva-accent">बोधि</span></h1>
-      <p class="auth-gate-sub">Sign in with Google to access <strong>Kaushal</strong>, <strong>Griha</strong>, <strong>Parikshan</strong>, and <strong>Tutor</strong>, and save your progress, certificates &amp; guides.</p>
-      <button class="btn-amber auth-gate-btn" id="gateGoogleBtn">
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="currentColor" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/>
+      <p class="auth-gate-sub">Sign in to access <strong>Kaushal</strong>, <strong>Griha</strong>, <strong>Parikshan</strong>, and <strong>Tutor</strong>, and sync your progress.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-tab="signin" id="gateTabSignIn">Sign in</button>
+        <button type="button" class="auth-tab" data-auth-tab="signup" id="gateTabSignUp">Create account</button>
+      </div>
+
+      <form class="auth-form" id="gateEmailForm" novalidate>
+        <input type="text" id="gateNameInput" class="text-input hidden" placeholder="Full name (optional)" autocomplete="name" maxlength="80" />
+        <input type="email" id="gateEmailInput" class="text-input" placeholder="Email address" autocomplete="email" required />
+        <div class="auth-pass-wrap">
+          <input type="password" id="gatePasswordInput" class="text-input" placeholder="Password (min 6 characters)" autocomplete="current-password" minlength="6" required />
+          <button type="button" class="auth-eye-btn" data-toggle-pass="gatePasswordInput" aria-label="Show password">Show</button>
+        </div>
+        <button type="submit" class="btn-amber auth-gate-btn" id="gateEmailSubmitBtn">Sign in with Email</button>
+        <div class="auth-feedback hidden" id="gateFeedback" role="alert"></div>
+      </form>
+
+      <div class="auth-divider"><span>or</span></div>
+
+      <button type="button" class="auth-google-primary" id="gateGoogleBtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
         </svg>
         <span>Continue with Google</span>
       </button>
-      <p class="muted-xs" id="authGateNote">Google sign-in is required to keep your learning progress private and synced.</p>
+      <p class="muted-xs" id="authGateNote">Your spaces, certificates &amp; progress stay private and synced.</p>
     </div>
   </div>
 
-  <!-- Auth Modal (Google OAuth via Supabase) -->
+  <!-- PUBLIC READ-ONLY SHARED CONVERSATION VIEW (/share/<id>) -->
+  <section id="view-share" class="mode-view">
+    <div class="share-page-wrap">
+      <div class="share-page-head">
+        <div>
+          <span class="tag-pill amber" id="shareSpaceBadge">Shared via Bodhi</span>
+          <h1 class="share-page-title" id="sharePageTitle">Shared Conversation</h1>
+          <p class="muted-xs" id="sharePageMeta"></p>
+        </div>
+        <div class="share-page-actions">
+          <button type="button" class="ghost-btn" id="shareCopyAllBtn">Copy Link</button>
+          <button type="button" class="btn-amber" id="shareOpenBodhiBtn">Try Bodhi →</button>
+        </div>
+      </div>
+      <div class="share-thread" id="shareThread"></div>
+    </div>
+  </section>
+
+  <!-- Share Link Modal (replaces browser prompt) -->
+  <div class="modal-backdrop hidden" id="shareLinkModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Share Conversation</h3>
+        <button class="ghost-btn" id="closeShareModal">Done</button>
+      </div>
+      <p class="muted-sm">Anyone with this read-only link can view this response or conversation with rendered equations.</p>
+      <div class="share-url-row">
+        <input type="text" id="shareUrlInput" class="text-input" readonly />
+        <button type="button" class="btn-amber" id="copyShareUrlBtn">Copy</button>
+      </div>
+      <div class="modal-actions">
+        <a id="openSharePreviewLink" class="ghost-btn" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">↗ Open Link</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Modal (Google OAuth + Email/Password via Supabase) -->
   <div class="modal-backdrop hidden" id="authModal">
     <div class="modal">
       <div class="modal-head">
@@ -1066,6 +1138,23 @@
         <button class="ghost-btn" id="closeAuthModal">Close</button>
       </div>
       <p class="muted-sm" id="authStatusMsg">Checking authentication status…</p>
+      <div id="modalEmailWrap" class="hidden">
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab active" data-modal-tab="signin" id="modalTabSignIn">Sign in</button>
+          <button type="button" class="auth-tab" data-modal-tab="signup" id="modalTabSignUp">Create account</button>
+        </div>
+        <form class="auth-form" id="modalEmailForm" novalidate>
+          <input type="text" id="modalNameInput" class="text-input hidden" placeholder="Full name (optional)" autocomplete="name" maxlength="80" />
+          <input type="email" id="modalEmailInput" class="text-input" placeholder="Email address" autocomplete="email" required />
+          <div class="auth-pass-wrap">
+            <input type="password" id="modalPasswordInput" class="text-input" placeholder="Password (min 6 characters)" autocomplete="current-password" minlength="6" required />
+            <button type="button" class="auth-eye-btn" data-toggle-pass="modalPasswordInput" aria-label="Show password">Show</button>
+          </div>
+          <button type="submit" class="btn-amber" id="modalEmailSubmitBtn" style="width:100%;">Sign in with Email</button>
+          <div class="auth-feedback hidden" id="modalFeedback" role="alert"></div>
+        </form>
+        <div class="auth-divider"><span>or</span></div>
+      </div>
       <div class="auth-preview-btns">
         <button class="btn-amber" id="googleSignInBtn" style="width:100%;">Continue with Google</button>
         <button class="ghost-btn full hidden" id="signOutBtn">Sign out</button>
@@ -1083,9 +1172,14 @@
     <span>Ask Bodhi</span>
   </button>
 
-  <!-- Instant Doubt Slide-Out Drawer (opened from Sidebar "Ask a doubt" button) -->
-  <button class="doubt-fab hidden" id="doubtFab" title="Ask a doubt" aria-label="Open Doubt Solver">
-    <span>?</span>
+  <!-- Unified Floating Draggable Doubt Button (hidden inside Parikshan Space; "?" only on mobile) -->
+  <button type="button" class="doubt-fab floating-doubt-btn" id="doubtFab" title="Drag to move · Tap to ask a doubt" aria-label="Open Doubt Solver" aria-controls="doubtDrawer" aria-expanded="false">
+    <svg class="doubt-fab-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+      <line x1="12" y1="17" x2="12.01" y2="17"/>
+    </svg>
+    <span class="doubt-fab-q-mob" aria-hidden="true">?</span>
     <span class="doubt-fab-lbl">Doubt</span>
   </button>
   <aside class="doubt-drawer hidden" id="doubtDrawer" aria-label="Instant Doubt Solver">
@@ -1136,17 +1230,11 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js" integrity="sha384-JEyTNhjM6R1ElGoJns4U2Ln4ofPcqzSsynQkmEc/KGy6336qAZl70tDLufbkla+3" crossorigin="anonymous"></script>
   <script src="/static/safe.js"></script>
-  <script src="/static/app.js?v=20261229c"></script>
-  <script src="/static/modules.js?v=20261229b"></script>
-  <script src="/static/exam_mode.js?v=20261227"></script>
-  <script src="/static/doubt.js?v=20261229a"></script>
-  <script src="/static/tutor_widgets.js?v=20261228a"></script>
-  <script src="/static/tutor.js?v=20261229b"></script>
+  <script src="/static/app.js?v=20261229ab"></script>
+  <script src="/static/modules.js?v=20261229ab"></script>
+  <script src="/static/exam_mode.js?v=20261229p"></script>
+  <script src="/static/doubt.js?v=20261229m"></script>
+  <script src="/static/tutor.js?v=20261229u"></script>
   <script src="/static/atmosphere.js?v=20261228j"></script>
-  <!-- Floating Doubt Button (Bottom-Right Everywhere) -->
-  <button type="button" class="floating-doubt-btn" id="sidebarDoubtBtn" title="Ask a quick doubt" aria-label="Ask a doubt" aria-controls="doubtDrawer" aria-expanded="false">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-    <span>Doubt?</span>
-  </button>
 </body>
 </html>

@@ -22,6 +22,7 @@ from typing import Any, Literal, Optional
 from backend.core.config import LANGUAGES
 from backend.core.sarvam_client import chat_105b as _sarvam_chat_105b, extract_json_object
 from backend.core.storage import get_space, get_space_source_text, save_space_export, update_space
+from backend.features.interactive.sources import fetch_verified_sources
 from backend.features.spaces.service import _detect_script_lang
 from backend.features.spaces.exporters import (
     build_html_document,
@@ -282,6 +283,54 @@ _QTYPE_PATTERNS = [
 ]
 
 
+_KNOWN_EXAMS: list[tuple[str, str]] = [
+    ("JEE Advanced", r"\bjee\s*adv(?:anced)?\b"),
+    ("JEE Main", r"\bjee\s*main(?:s)?\b"),
+    ("IIT JAM", r"\biit[\s-]*jam\b|\bjam\b"),
+    ("UGC NET", r"\bugc[\s-]*net\b"),
+    ("CSIR NET", r"\bcsir[\s-]*net\b"),
+    ("GATE", r"\bgate\b"),
+    ("NEET", r"\bneet\b"),
+    ("UPSC", r"\bupsc\b|\bcse\b"),
+    ("CBSE", r"\bcbse\b"),
+    ("ICSE", r"\bicse\b"),
+    ("ISC", r"\bisc\b"),
+    ("JEE", r"\bjee\b"),
+    ("CAT", r"\bcat\s+exam\b|\bcat\s+paper\b|\bcat\b"),
+    ("GRE", r"\bgre\b"),
+    ("GMAT", r"\bgmat\b"),
+    ("SAT", r"\bsat\s+exam\b|\bsat\s+paper\b"),
+    ("CUET", r"\bcuet\b"),
+    ("BITSAT", r"\bbitsat\b"),
+    ("WBJEE", r"\bwbjee\b"),
+    ("CLAT", r"\bclat\b"),
+    ("BARC", r"\bbarc\b"),
+    ("ISRO", r"\bisro\b"),
+    ("SSC", r"\bssc\b"),
+]
+
+_EXAM_STYLE_HINTS: dict[str, str] = {
+    "GATE": "Mirror GATE style: crisp analytical 1-mark and 2-mark questions, conceptual traps, multi-step numerical precision, and mention standard negative marking note for MCQs (-1/3 for 1m, -2/3 for 2m).",
+    "JEE Advanced": "Mirror JEE Advanced rigor: multi-concept synthesis, tricky distractors, deep analytical problem solving, and clear marking scheme.",
+    "JEE Main": "Mirror JEE Main style: focused NCERT+application level conceptual and numerical problems (4 marks per question style where appropriate).",
+    "NEET": "Mirror NEET style: precise conceptual accuracy, assertion/application framing, high-yield factual recall grounded strictly in the provided material.",
+    "CBSE": "Mirror CBSE board pattern: structured sections, step-wise marking rubrics, crisp definitions, and competency-based framing.",
+    "ICSE": "Mirror ICSE board pattern: structured sub-parts, balanced conceptual + numerical rigor, and clear step-by-step marking.",
+    "UPSC": "Mirror UPSC analytical framing: nuanced conceptual reasoning, multi-statement evaluation, and structured answer key points.",
+}
+
+
+def detect_target_exam(text: str) -> str:
+    """Detect if the user asked for a specific competitive/board exam (e.g. GATE, JEE, NEET, CBSE)."""
+    q = (text or "").strip()
+    if not q:
+        return ""
+    for label, pat in _KNOWN_EXAMS:
+        if re.search(pat, q, flags=re.IGNORECASE):
+            return label
+    return ""
+
+
 def extract_paper_spec_from_prompt(text: str) -> dict[str, Any]:
     """Parse custom full marks, duration, and question types directly from the user's prompt."""
     q = (text or "").strip()
@@ -348,7 +397,9 @@ async def generate_exam_pack(
     if not src_context:
         raise ValueError("Upload and select at least one study document.")
 
-    if task == "paper":
+    # Always honor the user's explicitly selected output language!
+    # Only auto-detect from source/prompt when language is missing or "auto".
+    if not language or language == "auto" or language not in LANGUAGES:
         if source_languages:
             language = Counter(source_languages).most_common(1)[0][0]
         elif src_context:
@@ -431,16 +482,48 @@ async def generate_exam_pack(
         eff_marks = int(parsed_spec["marks"] or marks or 50)
         eff_marks = max(5, min(500, eff_marks))
         eff_duration = (parsed_spec["duration"] or duration or "90 mins").strip()
+        # Strictly honor UI-selected Question Type tags!
+        # Only fall back to prompt keyword extraction if no UI tags were clicked.
         merged_types: list[str] = []
-        for t in list(question_types or []) + list(parsed_spec["question_types"] or []):
+        raw_types = list(question_types or []) if (question_types and len(question_types) > 0) else list(parsed_spec["question_types"] or [])
+        for t in raw_types:
             ts = str(t).strip()
             if ts and ts not in merged_types:
                 merged_types.append(ts)
+
         types_line = (
-            f"- Required Question Types: **{', '.join(merged_types)}** (include these exact types cleanly across sections!)\n"
+            f"- **STRICT REQUIRED QUESTION TYPES — ONLY USE**: **{', '.join(merged_types)}**. "
+            f"Do NOT include ANY question type outside this exact list! "
+            f"(If only 'MCQ' is selected, EVERY single question in the entire paper MUST be a 4-option MCQ with NO short/long/subjective questions.)\n"
             if merged_types
             else "- Question Types: choose the most exam-appropriate mix (e.g. MCQs, short answers, numericals/long answers).\n"
         )
+
+        # Detect target exam name (GATE, JEE, NEET, CBSE, UPSC, etc.) & research PYQ pattern!
+        target_exam = detect_target_exam(f"{topic_clean}\n{pattern_notes}")
+        exam_sources: list[dict[str, str]] = []
+        exam_pyq_block = ""
+        if target_exam:
+            try:
+                research = await fetch_verified_sources(f"{target_exam} exam pattern previous year question paper")
+                exam_sources = list(research.get("sources") or [])
+                style_hint = _EXAM_STYLE_HINTS.get(
+                    target_exam,
+                    f"Mirror authentic {target_exam} question framing, difficulty level, distractors, and marking conventions.",
+                )
+                ctx_snip = (research.get("combined_context") or "")[:1400]
+                exam_pyq_block = (
+                    f"\n--- TARGET EXAM STYLE: {target_exam} (PYQ & Pattern Research) ---\n"
+                    f"{style_hint}\n"
+                    + (f"Verified Exam Pattern Notes:\n{ctx_snip}\n" if ctx_snip else "")
+                    + f"Generate fresh, original PYQ-level questions strictly testing the uploaded study material in authentic **{target_exam}** style.\n"
+                )
+            except Exception:
+                exam_pyq_block = (
+                    f"\n--- TARGET EXAM STYLE: {target_exam} ---\n"
+                    f"{_EXAM_STYLE_HINTS.get(target_exam, f'Mirror authentic {target_exam} question style and difficulty.')}\n"
+                )
+
         sim_text = _SIMILARITY_GUIDANCE.get(similarity, _SIMILARITY_GUIDANCE["same_pattern_new_questions"])
         pattern_block = f"\nUser's Pattern / Blueprint Instructions (OBEY STRICTLY!): {pattern_notes.strip()}\n" if pattern_notes.strip() else ""
         ans_rule = (
@@ -455,13 +538,14 @@ async def generate_exam_pack(
             f"- Difficulty: **{difficulty}**\n"
             f"{types_line}"
             f"- {sim_text}\n"
+            f"{exam_pyq_block}"
             f"{pattern_block}"
             f"Format cleanly in Markdown:\n"
             f"1. Line 1: `# <Realistic Exam Paper Title>`\n"
             f"2. `> **General Instructions:** ...` (3–4 short exam instructions)\n"
-            f"3. Well-structured sections (`## Section A — ...`, `## Section B — ...`, `## Section C — ...`) with clear marks per question like **[1 mark]**, **[3 marks]**, **[5 marks]**.\n"
-            f"4. If the student wrote custom marks, time, or question types directly in their prompt/blueprint, ALWAYS honor them first!\n"
-            f"5. If a reference source/paper is provided, analyze and mirror its style, sectioning, and difficulty accurately.\n"
+            f"3. Well-structured sections (`## Section A — ...`, `## Section B — ...`) with clear marks per question like **[1 mark]**, **[2 marks]**, **[3 marks]**, **[5 marks]**.\n"
+            f"4. If the student wrote custom marks or duration in their prompt/blueprint, ALWAYS honor them first!\n"
+            f"5. Ground every question strictly in the uploaded study material.\n"
             f"6. {ans_rule}"
             f"{topic_block}{source_block}"
         )
@@ -474,7 +558,12 @@ async def generate_exam_pack(
             max_tokens=5500,
             reasoning_effort="none",
         )
-        # Verify marks sum == eff_marks (counting OR alternatives ONLY once!) & remove draft/thinking artifacts
+        # Verify marks sum == eff_marks, enforce STRICT question types & language!
+        strict_types_check = (
+            f"6. **STRICT QUESTION TYPES:** Keep **ONLY** these question types: **{', '.join(merged_types)}**. Convert or replace any question that is NOT one of these types!\n"
+            if merged_types
+            else ""
+        )
         try:
             verify_prompt = (
                 f"Verify this {eff_marks}-mark exam paper strictly:\n"
@@ -482,6 +571,8 @@ async def generate_exam_pack(
                 f"2. If the total does NOT equal **EXACTLY {eff_marks}**, adjust question marks or add/trim one question so the total is EXACTLY {eff_marks}!\n"
                 f"3. Remove ANY draft self-correction prose ('Wait, correction:', 'Incorrect sign', 'recalculate') from the Answer Key and write clean, verified, step-by-step written solutions.\n"
                 f"4. Keep long `$$...$$` equations short (split across lines so nothing overflows an A4 page).\n"
+                f"5. **STRICT LANGUAGE:** Keep the ENTIRE paper, headings, instructions, questions, and Answer Key in **{lang_label} ({language})** only.\n"
+                f"{strict_types_check}"
                 f"Return ONLY the clean final Markdown paper (starting with `# <Title>`). No extra commentary.\n\n{raw_md}"
             )
             verified_md = await chat_105b(
@@ -514,6 +605,8 @@ async def generate_exam_pack(
             "marks": eff_marks,
             "duration": eff_duration,
             "question_types": merged_types,
+            "target_exam": target_exam,
+            "exam_sources": exam_sources,
             "similarity": similarity,
             "include_answers": bool(include_answers),
             "source_names": src_names,

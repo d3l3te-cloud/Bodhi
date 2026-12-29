@@ -152,3 +152,38 @@ async def api_verify_cert(cert_id: str):
     if not cert:
         raise HTTPException(status_code=404, detail="Certificate ID not found.")
     return cert
+
+
+@router.get("/certificates/{cert_id}/view")
+async def api_view_certificate_html(cert_id: str, autoprint: bool = False):
+    """Serve the standalone A4 landscape certificate HTML for clean printing."""
+    from fastapi.responses import HTMLResponse
+
+    cert = await service.verify_certificate(cert_id)
+    if not cert:
+        raise HTTPException(status_code=404, detail="Certificate not found.")
+    html_text = service.build_certificate_html(cert).decode("utf-8", errors="replace")
+    if autoprint:
+        print_script = (
+            "<script>window.addEventListener('load',function(){"
+            "setTimeout(function(){try{window.print();}catch(e){}},350);});</script>"
+        )
+        html_text = html_text.replace("</body>", f"{print_script}</body>")
+    return HTMLResponse(content=html_text)
+
+
+@router.get("/certificates/{cert_id}/pdf")
+async def api_download_certificate_pdf(cert_id: str):
+    """Download a crisp standalone A4 landscape vector PDF certificate."""
+    from fastapi.responses import Response
+
+    cert = await service.verify_certificate(cert_id)
+    if not cert:
+        raise HTTPException(status_code=404, detail="Certificate not found.")
+    pdf_bytes = service.build_certificate_pdf(cert)
+    filename = f"{cert['cert_id']}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

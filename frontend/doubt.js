@@ -34,27 +34,29 @@
   let mRecording = false;
   let activeAudio = null;
 
-  // ---- Hide Doubt FAB inside Parikshan mode (#view-spaces) ----
-  function isParikshanActive() {
+  // ---- Hide Doubt FAB when inside a Parikshan Space (#spaceStudio active) ----
+  function isInsideSpace() {
     const v = $("view-spaces");
-    return Boolean(v && v.classList.contains("active"));
+    const studio = $("spaceStudio");
+    return Boolean(v && v.classList.contains("active") && studio && !studio.classList.contains("hidden"));
   }
 
   function syncModeVisibility() {
-    const hideFab = isParikshanActive();
+    const hideFab = isInsideSpace();
     fab.classList.toggle("doubt-fab-hidden", hideFab);
-    if (hideFab) {
-      document.body.classList.add("in-parikshan");
-    } else {
-      document.body.classList.remove("in-parikshan");
-    }
+    document.body.classList.toggle("in-parikshan", hideFab);
+    document.body.classList.toggle("in-tutor", Boolean($("view-tutor")?.classList.contains("active")));
   }
 
   const modeObserver = new MutationObserver(syncModeVisibility);
   document.querySelectorAll(".mode-view").forEach((el) => {
     modeObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
   });
+  const studioEl = $("spaceStudio");
+  if (studioEl) modeObserver.observe(studioEl, { attributes: true, attributeFilter: ["class"] });
   syncModeVisibility();
+
+  window.bodhiOpenDoubt = () => openDrawer(false);
 
   // ---- Clamp helper for floating elements ----
   function clampPos(x, y, elW, elH, pad = 8) {
